@@ -116,9 +116,31 @@ async function handleRestore(message) {
   return result;
 }
 
+// Saving also runs here: "save and close" activates a manager tab, which closes the popup and
+// would stop the popup's own code before it had closed the saved tabs.
+async function handleSave(message) {
+  const store = await getStore();
+  const saved = await saveOpenTabs(store, chrome, {
+    scope: message.scope === 'all' ? 'all' : 'window',
+    windowId: Number.isInteger(message.windowId) ? message.windowId : undefined,
+    closeAfter: message.closeAfter === true,
+  });
+  notifyChanged();
+  return saved ? { id: saved.id, name: saved.name, tabCount: saved.tabCount } : null;
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === 'settings-changed') {
     scheduleAlarms().catch((err) => recordError('settings', err));
+  } else if (message?.type === 'save-tabs') {
+    handleSave(message).then(
+      (saved) => sendResponse({ ok: true, saved }),
+      (err) => {
+        recordError('save', err);
+        sendResponse({ ok: false, error: String(err?.message ?? err) });
+      },
+    );
+    return true;
   } else if (message?.type === 'restore-session') {
     handleRestore(message).then(
       (result) => sendResponse({ ok: true, result }),

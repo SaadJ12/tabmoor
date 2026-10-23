@@ -1,6 +1,5 @@
-import { saveOpenTabs } from '../lib/capture.js';
 import { searchSessions, sortSessions, highlightParts } from '../lib/search.js';
-import { notifyChanged, onChanged } from '../lib/channel.js';
+import { onChanged } from '../lib/channel.js';
 import { getStore, h, favicon, relativeTime, plural, applyTheme } from './common.js';
 
 const listEl = document.getElementById('list');
@@ -21,7 +20,7 @@ async function restore(sessionId, tabIds) {
 
 function renderSessions() {
   listEl.replaceChildren();
-  const recent = sortSessions(sessions.filter((s) => s.source !== 'auto'), 'newest').slice(0, 6);
+  const recent = sortSessions(sessions, 'newest').slice(0, 6);
   if (!recent.length) {
     listEl.append(h('div', { class: 'empty' }, 'No saved sessions yet. Use “Save this window” to keep your open tabs safe.'));
     return;
@@ -102,7 +101,7 @@ async function renderStatus() {
 }
 
 async function refresh() {
-  sessions = await store.listSessions();
+  sessions = (await store.listSessions()).filter((s) => s.source !== 'auto'); // auto-saves would repeat every tab
   if (searchEl.value.trim()) renderSearch(searchEl.value);
   else renderSessions();
   await renderStatus();
@@ -110,24 +109,26 @@ async function refresh() {
 
 async function save(scope, closeAfter) {
   const win = await chrome.windows.getCurrent();
-  const saved = await saveOpenTabs(store, chrome, { scope, windowId: scope === 'window' ? win.id : undefined, closeAfter });
-  notifyChanged();
-  if (!saved) {
+  const response = await chrome.runtime.sendMessage({ type: 'save-tabs', scope, windowId: scope === 'window' ? win.id : undefined, closeAfter });
+  if (!response?.ok) {
+    statusEl.className = 'bad';
+    statusEl.textContent = `Could not save: ${response?.error ?? 'no response from the background worker'}`;
+    return;
+  }
+  if (!response.saved) {
     statusEl.textContent = 'There were no savable tabs to save.';
     return;
   }
   statusEl.className = 'muted';
-  statusEl.textContent = `Saved ${plural(saved.tabCount, 'tab')} as “${saved.name}”.`;
-  sessions = await store.listSessions();
-  renderSessions();
+  statusEl.textContent = `Saved ${plural(response.saved.tabCount, 'tab')} as “${response.saved.name}”.`;
+  await refresh();
 }
 
 async function init() {
   store = await getStore();
   applyTheme((await store.getSettings()).theme);
-  const settings = await store.getSettings();
 
-  document.getElementById('save-window').addEventListener('click', () => save('window', settings.closeAfterSave));
+  document.getElementById('save-window').addEventListener('click', () => save('window', false));
   document.getElementById('save-all').addEventListener('click', () => save('all', false));
   document.getElementById('save-close').addEventListener('click', async () => {
     await save('window', true);
