@@ -20,7 +20,7 @@ Requires Node 20 or newer. Windows, macOS and Linux work for unit tests; the end
 
 ```bash
 npm install        # dev dependencies only (fake-indexeddb, playwright, fflate)
-npm test           # 68 unit tests, no browser needed
+npm test           # unit tests, no browser needed
 npm run build      # copies src/ to dist/; load dist/ as an unpacked extension
 npm run test:e2e   # end-to-end tests in a real browser (builds first)
 npm run package    # runs policy checks and writes release/tabanchor-<version>.zip

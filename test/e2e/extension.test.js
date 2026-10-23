@@ -224,3 +224,38 @@ test('auto-save runs on its alarm and appears in the Auto-saves view', async () 
   await manager.close();
   await page.close();
 });
+
+test('the scheduled backup alarm makes a verified snapshot when one is due', async () => {
+  const manager = await openManager(ext, 'backups');
+  const snapshots = () =>
+    manager.evaluate(async () => {
+      const { openStore } = await import('../lib/storage.js');
+      const store = await openStore();
+      const list = await store.listSnapshots();
+      const sessions = (await store.listAllSessions()).length;
+      store.close();
+      return { reasons: list.map((s) => s.reason), sessions };
+    });
+  // Make a backup "due" by removing the existing snapshots, then fire the backup alarm.
+  await manager.evaluate(async () => {
+    const { openStore } = await import('../lib/storage.js');
+    const store = await openStore();
+    for (const s of await store.listSnapshots()) await store.deleteSnapshot(s.id);
+    store.close();
+  });
+  const start = await snapshots();
+  assert.ok(start.sessions > 0, 'there is data to back up');
+  assert.equal(start.reasons.length, 0);
+  await ext.worker.evaluate(() => chrome.alarms.create('backup', { when: Date.now() + 200 }));
+  const deadline = Date.now() + 15000;
+  let now = start;
+  while (Date.now() < deadline && !now.reasons.includes('scheduled')) {
+    await new Promise((r) => setTimeout(r, 500));
+    now = await snapshots();
+  }
+  assert.ok(now.reasons.includes('scheduled'), `a scheduled snapshot exists (found: ${now.reasons.join(', ') || 'none'})`);
+  await manager.reload();
+  await manager.click('.row-item >> text=Verify');
+  await manager.waitForFunction(() => document.body.innerText.includes('This backup is intact'));
+  await manager.close();
+});
