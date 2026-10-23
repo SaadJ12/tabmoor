@@ -27,16 +27,17 @@ TabAnchor turns a messy window into a saved session. Restore it whenever you lik
 - Tabs open in small batches and load only when you look at them, so restoring hundreds of tabs does not freeze or crash the browser.
 - Tab groups, pinned tabs and tab order come back as they were.
 - Open the whole session, restore it into the current window, or click a single tab.
+- If the extension updates while unloaded tabs are open, it reopens them.
 
 **Find things fast**
 - Search across the titles and addresses of every saved tab, with matches highlighted.
 - Sort by newest, recently opened, name or size. Rename sessions with one click.
 - Drag tabs between sessions, reorder them, or drag in tabs from your open window. Tabs you have already saved are marked.
-- Remove duplicate tabs from a session in two clicks.
+- Remove duplicate tabs from a session in two clicks, or refresh a session with the tabs of the current window (undo included).
 
 **Yours to keep**
 - Import from a plain list of links (including OneTab-style text exports) or a bookmarks file.
-- Export any session, or everything, as JSON, text, Markdown or a bookmarks file.
+- Export any session, or everything, as JSON, text, Markdown or a bookmarks file. The bookmarks file can be imported into your browser's bookmarks.
 - No account, no servers, no tracking. Sessions and backups stay on your device. Incognito windows are never read.
 
 **Shortcuts**

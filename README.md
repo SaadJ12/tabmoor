@@ -11,7 +11,7 @@ Version 0.1.0, feature complete for a first release, not yet published. Free, wi
 - **Sessions.** Save the current window or all windows (tabs, order, pinned state, tab groups). Optional "save and close tabs" (pinned tabs stay open).
 - **Safe restore.** New window or current window, or a single tab. Tabs open in throttled batches as light placeholder pages that load when first shown; the active tab loads immediately. Groups and pinned tabs are recreated. Runs in the service worker so closing the popup cannot cut a restore short.
 - **Never lose data.** Soft-delete trash (30 days), undo for deleted sessions and removed tabs, rolling auto-saves, and versioned gzip snapshots that are checksummed and read back after writing. A failed backup is reported in the popup and manager. A safety snapshot is taken before destructive changes and before restoring a backup.
-- **Find and organise.** Multi-word search over titles and addresses with highlighting, six sort orders, inline rename, drag and drop between sessions, drag from the open-tabs panel (tabs you already saved are marked), duplicate removal.
+- **Find and organise.** Multi-word search over titles and addresses with highlighting, six sort orders, inline rename, drag and drop between sessions, drag from the open-tabs panel (tabs you already saved are marked), duplicate removal, and "Replace with this window's tabs" to refresh a session in one click (with undo).
 - **Import and export.** JSON (lossless), OneTab-style text, bookmarks HTML, plain link lists; export to JSON, text, Markdown and bookmarks HTML.
 - **Privacy.** No account, no network requests, no analytics, no host permissions. Incognito windows are never read.
 
@@ -49,13 +49,15 @@ Playwright makes every tab look visible, so lazy placeholders load immediately i
 - The lazy placeholder only navigates to `http(s)` addresses.
 
 ## Known limits
-- **Extension reload closes unloaded placeholder tabs.** Placeholder tabs are extension pages, and a browser closes those when the extension reloads or updates. Observed with a forced reload in Edge: 11 unviewed placeholders closed, the 1 loaded tab stayed. Nothing is lost (the session and the newest auto-save still hold every address, and "Restore" brings them back), but a user could notice tabs vanishing right after an extension update. Use "Restore without lazy loading" (menu on a session) or turn off "Restore tabs lazily" in Settings to avoid it.
+- **Extension updates close unloaded placeholder tabs, and the extension reopens them.** Placeholders are extension pages, which a browser closes when the extension reloads or updates. The service worker remembers which restored tabs are still unloaded; after an update it reopens the ones that vanished (in their window, or a new one), skips any whose address is already open, and forgets the list on browser startup so the browser's own session restore never creates duplicates. Verified with a forced reload in real Edge (12 of 12 tabs back). Not verified: a genuine store auto-update, and branded Chrome.
 - Memory savings from lazy restore follow from unloaded pages and were verified functionally, but have not been benchmarked against real heavy sites.
 - No cross-device sync (the browser's sync storage is far too small for sessions; sync needs a backend or the user's own cloud, see Roadmap).
 - Edge and Chrome behaviour was tested on Edge 156 automatically; Chrome should behave the same but has not been run here. Use `store/TESTING.md`.
 - Session Buddy and Toby imports are not supported: their export formats could not be verified. Their bookmarks or text exports work.
 
 ## Roadmap (not built)
+Deliberately left for after launch, to be driven by real reviews: Session Buddy and Toby importers (their export formats could not be verified, and a guess would produce broken imports), cross-device sync, a Firefox version, automatic tab grouping, a tab suspender, duplicate warnings while saving, Vivaldi stacked-tab support. Saving to the browser's bookmarks is already covered without a new permission: export a session as a bookmarks file and import it through the browser's bookmark manager.
+
 Ideas for a paid "Pro" tier, to be decided after seeing real usage: encrypted sync through the user's own storage, scheduled backup files written to disk, unlimited auto-save history, rules to group tabs automatically. Chrome has no built-in payments, so a paid tier needs an outside processor and a licence check, which is deliberately left out of 0.1.0.
 
 ## Licence
