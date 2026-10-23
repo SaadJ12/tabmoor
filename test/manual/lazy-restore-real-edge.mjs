@@ -13,7 +13,7 @@ const EDGE = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe'
 const PORT = 9333;
 build();
 const server = await startServer();
-const dir = mkdtempSync(join(tmpdir(), 'tabanchor-real-'));
+const dir = mkdtempSync(join(tmpdir(), 'tabmoor-real-'));
 const edge = spawn(
   EDGE,
   [
@@ -141,7 +141,7 @@ try {
 } finally {
   edge.kill();
   try {
-    execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*tabanchor-real-*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"]);
+    execFileSync('powershell', ['-NoProfile', '-Command', "Get-CimInstance Win32_Process -Filter \"Name='msedge.exe'\" | Where-Object { $_.CommandLine -like '*tabmoor-real-*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"]);
   } catch {}
   await sleep(800);
   try { rmSync(dir, { recursive: true, force: true }); } catch {}

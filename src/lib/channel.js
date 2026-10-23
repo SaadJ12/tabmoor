@@ -1,7 +1,7 @@
 // Tells every open extension page (popup, manager) that stored data changed, so they can refresh.
 // BroadcastChannel works between extension pages and the service worker; if it is missing
 // the pages simply refresh on their next action.
-const NAME = 'tabanchor';
+const NAME = 'tabmoor';
 
 export function notifyChanged() {
   try {

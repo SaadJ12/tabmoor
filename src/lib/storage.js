@@ -6,7 +6,7 @@
 //   settings  - key/value pairs
 import { countTabs } from './model.js';
 
-export const DB_NAME = 'tabanchor';
+export const DB_NAME = 'tabmoor';
 export const DB_VERSION = 1;
 
 export const DEFAULT_SETTINGS = Object.freeze({

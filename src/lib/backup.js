@@ -6,7 +6,7 @@ import { normalizeSession, newId, SCHEMA_VERSION } from './model.js';
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
 
-export const BACKUP_APP_ID = 'tabanchor';
+export const BACKUP_APP_ID = 'tabmoor';
 
 async function gzip(text) {
   const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));

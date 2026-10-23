@@ -1,16 +1,16 @@
 {
   "extName": {
-    "message": "TabAnchor: Tab & Session Manager with Backups",
-    "description": "Working name. Check availability and change before publishing."
+    "message": "Tabmoor: Tab & Session Manager with Backups",
+    "description": "Store name. Check it is still free right before publishing."
   },
   "extShortName": {
-    "message": "TabAnchor"
+    "message": "Tabmoor"
   },
   "extDescription": {
     "message": "Save tabs and windows as sessions, search them, and restore safely. Everything stays on your device, with automatic backups."
   },
   "actionTitle": {
-    "message": "TabAnchor"
+    "message": "Tabmoor"
   },
   "cmdSaveWindow": {
     "message": "Save the current window as a session"

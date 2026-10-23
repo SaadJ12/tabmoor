@@ -28,7 +28,7 @@ async function scheduleAlarms() {
 }
 
 async function recordError(where, err) {
-  console.error(`[TabAnchor] ${where} failed`, err);
+  console.error(`[Tabmoor] ${where} failed`, err);
   try {
     const store = await getStore();
     await store.setMeta('lastError', { where, message: String(err?.message ?? err), at: Date.now() });

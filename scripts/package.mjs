@@ -45,7 +45,7 @@ for (const file of files) entries[relative(dist, file).split(sep).join('/')] = n
 const zip = zipSync(entries, { level: 9 });
 
 mkdirSync(release, { recursive: true });
-const slug = manifest.short_name?.startsWith('__') ? 'tabanchor' : (manifest.short_name ?? 'extension').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+const slug = manifest.short_name?.startsWith('__') ? 'tabmoor' : (manifest.short_name ?? 'extension').toLowerCase().replace(/[^a-z0-9]+/g, '-');
 const out = join(release, `${slug}-${manifest.version}.zip`);
 writeFileSync(out, zip);
 console.log(`Wrote ${relative(root, out)} (${(zip.length / 1024).toFixed(1)} KB, ${files.length} files)`);

@@ -1,9 +1,9 @@
 # Store listing text (Chrome Web Store and Microsoft Edge Add-ons)
 
-> The name below is a placeholder. Check that it is free in both stores and that you are comfortable with it before submitting, then change `extName` in `src/_locales/en/messages.json` to match.
+> Name: "Tabmoor" (no match found in the Chrome Web Store data on 2026-10-24; not a formal trademark search). Check again in both stores right before submitting. To rename, change `extName` and `extShortName` in `src/_locales/en/messages.json` and this file.
 
 ## Name (max 75 characters)
-TabAnchor: Tab & Session Manager with Backups
+Tabmoor: Tab & Session Manager with Backups
 
 ## Short description (max 132 characters, this is also the manifest description)
 Save tabs and windows as sessions, search them, and restore safely. Everything stays on your device, with automatic backups.
@@ -15,7 +15,7 @@ Productivity (Chrome Web Store) / Productivity (Edge Add-ons)
 
 Save your open tabs, find them again, and bring them back without crashing your browser.
 
-TabAnchor turns a messy window into a saved session. Restore it whenever you like, in one click.
+Tabmoor turns a messy window into a saved session. Restore it whenever you like, in one click.
 
 **Built so you do not lose your tabs**
 - Automatic backups: compressed, checked and read back to prove they work. If one ever fails, you are told.

@@ -3,10 +3,10 @@
 Do these steps yourself. Nothing has been published or submitted for you.
 
 ## Before uploading
-- [ ] Decide the final name. Search both stores for it, then update `extName` in `src/_locales/en/messages.json` and the headings in `store/listing.md`.
+- [ ] The name is "Tabmoor". Search both stores for it once more right before uploading (new listings may have appeared).
 - [ ] Pick the licence you want and replace `LICENSE` (it is "all rights reserved" for now).
 - [ ] Host `store/privacy-policy.md` at a public address (for example GitHub Pages or a simple page on your website) and add your support email to it. Both stores ask for the address.
-- [ ] Run `npm install` then `npm run package`, which writes `release/tabanchor-<version>.zip`.
+- [ ] Run `npm install` then `npm run package`, which writes `release/tabmoor-<version>.zip`.
 - [ ] Do the manual tests in `store/TESTING.md` in your own Chrome and Edge.
 
 ## Chrome Web Store

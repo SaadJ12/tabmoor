@@ -2,7 +2,7 @@
 
 Last updated: 2026-10-23
 
-This policy covers the browser extension currently named TabAnchor ("the extension").
+This policy covers the browser extension currently named Tabmoor ("the extension").
 
 ## Summary
 The extension does not collect, send, sell or share any of your data. Everything it stores stays on your device.

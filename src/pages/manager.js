@@ -8,7 +8,7 @@ import { notifyChanged, onChanged } from '../lib/channel.js';
 import { isSavableUrl } from '../lib/model.js';
 import { h, getStore, favicon, relativeTime, formatDateTime, formatBytes, plural, toast, downloadText, applyTheme } from './common.js';
 
-const DRAG_TYPE = 'application/x-tabanchor';
+const DRAG_TYPE = 'application/x-tabmoor';
 const MAX_ROWS = 200; // tab rows shown per session before "Show all"
 const SEARCH_ROW_BUDGET = 300; // tab rows drawn across all sessions while searching
 const VIEWS = ['sessions', 'autosaves', 'trash', 'backups', 'settings'];
@@ -426,7 +426,7 @@ function listView(sessions, { auto = false, title, emptyTitle, emptyText }) {
     'div',
     { class: 'view-head' },
     h('h2', {}, title),
-    h('div', { class: 'muted' }, `${plural(sessions.length, 'session')} · ${plural(tabTotal, 'tab')}`, sessions.length ? [' · ', menu('Export all', exportMenuItems(sessions, auto ? 'tabanchor-autosaves' : 'tabanchor-sessions'), 'Export all sessions')] : null),
+    h('div', { class: 'muted' }, `${plural(sessions.length, 'session')} · ${plural(tabTotal, 'tab')}`, sessions.length ? [' · ', menu('Export all', exportMenuItems(sessions, auto ? 'tabmoor-autosaves' : 'tabmoor-sessions'), 'Export all sessions')] : null),
   );
   if (!sessions.length) {
     return [head, h('div', { class: 'empty-state' }, h('h3', {}, emptyTitle), h('p', {}, emptyText))];
@@ -497,7 +497,7 @@ function backupsView() {
         h('button', { onclick: async () => {
           try {
             const payload = await readSnapshotPayload(store, s.id);
-            downloadText(`tabanchor-backup-${new Date(s.createdAt).toISOString().slice(0, 10)}.json`, exportJson(payload.sessions), 'application/json');
+            downloadText(`tabmoor-backup-${new Date(s.createdAt).toISOString().slice(0, 10)}.json`, exportJson(payload.sessions), 'application/json');
           } catch (err) { toast(`Could not read this backup: ${err.message}`, { timeout: 9000 }); }
         } }, 'Download'),
         confirmButton('Restore', 'Restore? Nothing is removed', () => act(async () => {
@@ -644,7 +644,7 @@ async function importFiles(files) {
 
 function loadPrefs() {
   try {
-    const prefs = JSON.parse(localStorage.getItem('tabanchor.prefs') ?? '{}');
+    const prefs = JSON.parse(localStorage.getItem('tabmoor.prefs') ?? '{}');
     if (typeof prefs.sort === 'string') state.sort = prefs.sort;
     if (typeof prefs.panel === 'boolean') state.panel = prefs.panel;
   } catch {
@@ -654,7 +654,7 @@ function loadPrefs() {
 
 function savePrefs() {
   try {
-    localStorage.setItem('tabanchor.prefs', JSON.stringify({ sort: state.sort, panel: state.panel }));
+    localStorage.setItem('tabmoor.prefs', JSON.stringify({ sort: state.sort, panel: state.panel }));
   } catch {
     /* ignore */
   }

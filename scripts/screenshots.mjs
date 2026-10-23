@@ -107,7 +107,7 @@ try {
   const manager = await openManager(ext);
   await manager.setViewportSize({ width: 1280, height: 800 });
   await manager.emulateMedia({ colorScheme: 'light' });
-  await manager.setInputFiles('#file', [{ name: 'sample.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'tabanchor', schema: 1, sessions })) }]);
+  await manager.setInputFiles('#file', [{ name: 'sample.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ app: 'tabmoor', schema: 1, sessions })) }]);
   await manager.waitForFunction(() => document.querySelectorAll('.card').length === 4);
 
   // Some open tabs for the side panel, and a few backups.
@@ -166,7 +166,7 @@ try {
     await p.setViewportSize({ width: w, height: h });
     await p.setContent(`<!doctype html><body style="margin:0;width:${w}px;height:${h}px;display:flex;align-items:center;justify-content:center;gap:${big ? 40 : 22}px;background:linear-gradient(135deg,#1d4ed8,#0f766e);color:#fff;font-family:system-ui,sans-serif">
       <img src="data:image/png;base64,${iconB64}" style="width:${big ? 160 : 96}px;height:${big ? 160 : 96}px">
-      <div><div style="font-size:${big ? 72 : 40}px;font-weight:800">TabAnchor</div><div style="font-size:${big ? 30 : 17}px;opacity:.92;margin-top:6px">Tab &amp; session manager<br>with automatic backups</div></div></body>`);
+      <div><div style="font-size:${big ? 72 : 40}px;font-weight:800">Tabmoor</div><div style="font-size:${big ? 30 : 17}px;opacity:.92;margin-top:6px">Tab &amp; session manager<br>with automatic backups</div></div></body>`);
     await shot(p, name);
     await p.close();
   };

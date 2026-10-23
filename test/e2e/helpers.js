@@ -28,7 +28,7 @@ export async function startServer() {
 }
 
 export async function launch() {
-  const userDataDir = mkdtempSync(join(tmpdir(), 'tabanchor-e2e-'));
+  const userDataDir = mkdtempSync(join(tmpdir(), 'tabmoor-e2e-'));
   // E2E_CHANNEL: 'chromium' (Playwright's own build), 'msedge' or 'chrome'. Windows defaults to
   // the installed Edge because Playwright's Chromium needs a newer Visual C++ runtime than some
   // machines have. Recent branded browsers ignore --load-extension unless the feature below is

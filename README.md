@@ -1,8 +1,8 @@
-# TabAnchor (working name)
+# Tabmoor
 
 A local-first tab and session manager for Chrome and Edge. It is built around the problems that reviewers of the existing tools report most: saved tabs that vanish, backups that silently do not run, browsers that crash when a large session is restored, and click-heavy workflows.
 
-> "TabAnchor" is a placeholder. Every obvious tab-manager name already has a listing in the stores, so check availability before publishing and change `extName` in `src/_locales/en/messages.json`.
+> About the name: "Tabmoor" (to moor is to anchor) was chosen because the obvious tab-manager names already have listings. On 2026-10-24 it had no match in the Chrome Web Store data (StoreTally) and none found on the web, but that was not a formal trademark search. Check the store again right before uploading. To rename, change `extName` and `extShortName` in `src/_locales/en/messages.json`.
 
 ## Status
 Version 0.1.0, feature complete for a first release, not yet published. Free, with no licensing code. See "Roadmap" for how a paid tier could be added.
@@ -23,7 +23,7 @@ npm install        # dev dependencies only (fake-indexeddb, playwright, fflate)
 npm test           # unit tests, no browser needed
 npm run build      # copies src/ to dist/; load dist/ as an unpacked extension
 npm run test:e2e   # end-to-end tests in a real browser (builds first)
-npm run package    # runs policy checks and writes release/tabanchor-<version>.zip
+npm run package    # runs policy checks and writes release/tabmoor-<version>.zip
 node scripts/screenshots.mjs   # regenerates store/screenshots/ from sample data
 ```
 
