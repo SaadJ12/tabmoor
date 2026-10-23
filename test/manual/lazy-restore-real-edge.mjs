@@ -121,6 +121,23 @@ try {
     console.log('placeholders remaining:', after.filter((t) => t.lazy).length);
   }
   c.close();
+
+  // What happens to restored-but-unviewed placeholder tabs if the extension reloads (an update)?
+  const beforeReload = JSON.parse(await (async () => {
+    const sw2 = (await json('/json')).find((t) => t.type === 'service_worker' && t.url.includes('service-worker.js'));
+    const w = cdp(sw2.webSocketDebuggerUrl);
+    const out = await w.eval(`chrome.tabs.query({}).then((tabs) => JSON.stringify(tabs.filter((t) => /real-|lazy\.html/.test(t.url || t.pendingUrl || '')).length))`);
+    await w.eval('setTimeout(() => chrome.runtime.reload(), 100); 1');
+    w.close();
+    return out;
+  })());
+  await sleep(4000);
+  const sw3 = await waitFor(async () => (await json('/json')).find((t) => t.type === 'service_worker' && t.url.includes('service-worker.js')));
+  const w3 = cdp(sw3.webSocketDebuggerUrl);
+  const afterReload = JSON.parse(await w3.eval(`chrome.tabs.query({}).then((tabs) => JSON.stringify(tabs.filter((t) => /real-|lazy\.html/.test(t.url || t.pendingUrl || '')).map((t) => ({ url: t.url, title: t.title }))))`));
+  console.log(`extension reload: restored tabs before = ${beforeReload}, after = ${afterReload.length}`);
+  console.log('sample after reload:', afterReload.slice(0, 3));
+  w3.close();
 } finally {
   edge.kill();
   try {

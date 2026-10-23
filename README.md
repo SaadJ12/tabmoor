@@ -49,6 +49,7 @@ Playwright makes every tab look visible, so lazy placeholders load immediately i
 - The lazy placeholder only navigates to `http(s)` addresses.
 
 ## Known limits
+- **Extension reload closes unloaded placeholder tabs.** Placeholder tabs are extension pages, and a browser closes those when the extension reloads or updates. Observed with a forced reload in Edge: 11 unviewed placeholders closed, the 1 loaded tab stayed. Nothing is lost (the session and the newest auto-save still hold every address, and "Restore" brings them back), but a user could notice tabs vanishing right after an extension update. Use "Restore without lazy loading" (menu on a session) or turn off "Restore tabs lazily" in Settings to avoid it.
 - Memory savings from lazy restore follow from unloaded pages and were verified functionally, but have not been benchmarked against real heavy sites.
 - No cross-device sync (the browser's sync storage is far too small for sessions; sync needs a backend or the user's own cloud, see Roadmap).
 - Edge and Chrome behaviour was tested on Edge 156 automatically; Chrome should behave the same but has not been run here. Use `store/TESTING.md`.

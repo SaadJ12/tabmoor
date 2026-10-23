@@ -221,7 +221,56 @@ test('auto-save runs on its alarm and appears in the Auto-saves view', async () 
   await manager.click('.card .toggle');
   const titles = await manager.$$eval('.tab .title', (els) => els.map((e) => e.textContent));
   assert.ok(titles.includes('Page auto-one'));
+
+  // Auto-saves must not count as "saved" in the open-tabs panel, and must not repeat in popup search.
+  await manager.click('#toggle-open');
+  await manager.waitForSelector('#open-panel .tab');
+  const panelRows = await manager.$$eval('#open-panel .tab', (els) => els.map((e) => ({ text: e.textContent, saved: e.querySelector('.badge') !== null })));
+  const row = panelRows.find((r) => r.text.includes('Page auto-one'));
+  assert.ok(row, 'the open tab is listed in the panel');
+  assert.equal(row.saved, false, 'a tab that is only in an auto-save is not marked Saved');
+  await manager.click('#toggle-open');
+
+  const popup = await ext.context.newPage();
+  await popup.goto(ext.popupUrl);
+  await popup.waitForSelector('#list');
+  await popup.fill('#search', 'auto-one');
+  await popup.waitForSelector('#list .empty');
+  assert.match(await popup.textContent('#list'), /Nothing matches/);
+  await popup.close();
+
   await manager.close();
+  await page.close();
+});
+
+test('save and close, run by the service worker, saves then closes the tabs but keeps pinned and the window', async () => {
+  const pages = await openPages(ext.context, server.base, ['sc-one', 'sc-two']);
+  const manager = await openManager(ext);
+  const result = await manager.evaluate(async () => {
+    const win = await chrome.windows.getCurrent();
+    return chrome.runtime.sendMessage({ type: 'save-tabs', scope: 'window', windowId: win.id, closeAfter: true });
+  });
+  assert.equal(result.ok, true);
+  assert.ok(result.saved.tabCount >= 2);
+  const deadline = Date.now() + 8000;
+  const remaining = () => ext.context.pages().filter((p) => p.url().includes('/sc-'));
+  while (remaining().length && Date.now() < deadline) await new Promise((r) => setTimeout(r, 200));
+  assert.equal(remaining().length, 0, 'saved tabs were closed');
+  await manager.close();
+  void pages;
+  for (const p of nonManagerPages()) await p.close();
+});
+
+test('the options page opens the manager on the Settings view', async () => {
+  await ext.worker.evaluate(() => chrome.runtime.openOptionsPage());
+  const deadline = Date.now() + 10000;
+  let page;
+  while (!page && Date.now() < deadline) {
+    page = ext.context.pages().find((p) => p.url().includes('/pages/manager.html') && p.url().includes('settings'));
+    if (!page) await new Promise((r) => setTimeout(r, 200));
+  }
+  assert.ok(page, `an options tab opened on manager.html#settings (open pages: ${ext.context.pages().map((p) => p.url()).join(' | ')})`);
+  await page.waitForSelector('#set-autosaveEnabled');
   await page.close();
 });
 
