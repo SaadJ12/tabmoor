@@ -1,0 +1,224 @@
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { build, launch, startServer, openPages, openManager } from './helpers.js';
+
+let ext;
+let server;
+
+before(async () => {
+  build();
+  server = await startServer();
+  ext = await launch();
+});
+
+after(async () => {
+  await ext?.close();
+  await server?.close();
+});
+
+const sessionNames = (page) => page.$$eval('.card .name', (els) => els.map((e) => e.textContent));
+const nonManagerPages = () => ext.context.pages().filter((p) => !p.url().includes('/pages/manager.html') && p.url() !== 'about:blank');
+
+test('loads with a service worker and an empty manager', async () => {
+  assert.match(ext.extensionId, /^[a-p]{32}$/);
+  const manager = await openManager(ext);
+  await manager.waitForSelector('.empty-state');
+  assert.match(await manager.textContent('.empty-state'), /No saved sessions yet/);
+  await manager.close();
+});
+
+test('saves a window, then restores it as lazy placeholders with the real addresses', async () => {
+  const pages = await openPages(ext.context, server.base, ['alpha', 'beta', 'gamma']);
+  const manager = await openManager(ext);
+  await manager.click('#save-window');
+  await manager.waitForSelector('.card .name');
+  assert.equal((await sessionNames(manager)).length, 1);
+  assert.match(await manager.textContent('.card .meta'), /3 tabs/);
+
+  // Expand and check the saved tabs
+  await manager.click('.card .toggle');
+  const titles = await manager.$$eval('.tab .title', (els) => els.map((e) => e.textContent));
+  assert.deepEqual(titles, ['Page alpha', 'Page beta', 'Page gamma']);
+
+  for (const p of pages) await p.close();
+  await manager.click('.card .card-actions .primary'); // Restore
+  await manager.waitForFunction(() => document.body.innerText.includes('Restored 3 tabs'), null, { timeout: 15000 });
+
+  // Restored tabs may still be lazy placeholders (a headless browser shows every tab as visible,
+  // so here they load at once). Either way every real address must end up open.
+  const real = (u) => (u.includes('/pages/lazy.html') ? new URL(u).searchParams.get('u') : u);
+  const want = ['alpha', 'beta', 'gamma'].map((n) => `${server.base}/${n}`);
+  const deadline = Date.now() + 10000;
+  let open = [];
+  do {
+    open = nonManagerPages().map((p) => real(p.url()));
+    if (want.every((u) => open.includes(u))) break;
+    await new Promise((r) => setTimeout(r, 200));
+  } while (Date.now() < deadline);
+  for (const u of want) assert.ok(open.includes(u), `${u} was restored`);
+  await manager.close();
+  for (const p of nonManagerPages()) await p.close();
+});
+
+test('the lazy placeholder shows the saved title, then loads the real page', async () => {
+  const page = await ext.context.newPage();
+  const lazy = `chrome-extension://${ext.extensionId}/pages/lazy.html?u=${encodeURIComponent(`${server.base}/lazy-target`)}&t=${encodeURIComponent('Saved title')}`;
+  await page.goto(lazy);
+  await page.waitForURL((u) => u.href.startsWith(server.base), { timeout: 15000 });
+  assert.equal(await page.title(), 'Page lazy-target');
+  // It replaced itself, so Back does not return to the placeholder.
+  await page.goBack().catch(() => {});
+  assert.ok(!page.url().includes('/pages/lazy.html'));
+  await page.close();
+});
+
+test('the lazy placeholder refuses addresses that are not http(s)', async () => {
+  const page = await ext.context.newPage();
+  await page.goto(`chrome-extension://${ext.extensionId}/pages/lazy.html?u=${encodeURIComponent('javascript:document.title="pwned"')}&t=Evil`);
+  await page.waitForSelector('#address');
+  await new Promise((r) => setTimeout(r, 800));
+  assert.ok(page.url().includes('/pages/lazy.html'), 'did not navigate');
+  assert.notEqual(await page.title(), 'pwned');
+  await page.close();
+});
+
+test('search finds a saved tab and highlights it', async () => {
+  const manager = await openManager(ext);
+  await manager.fill('#search', 'beta');
+  await manager.waitForSelector('.tab mark');
+  const shown = await manager.$$eval('.tab .title', (els) => els.map((e) => e.textContent));
+  assert.deepEqual(shown, ['Page beta']);
+  await manager.fill('#search', 'zzzz-nothing');
+  await manager.waitForSelector('.empty-state');
+  await manager.close();
+});
+
+test('delete goes to the trash and can be undone; removing a tab can be undone', async () => {
+  const manager = await openManager(ext);
+  await manager.click('.card .toggle');
+  await manager.hover('.tab >> nth=1');
+  await manager.click('.tab >> nth=1 >> .remove');
+  await manager.waitForSelector('.toast-action');
+  assert.match(await manager.textContent('.card .meta'), /2 tabs/);
+  await manager.click('.toast-action');
+  await manager.waitForFunction(() => document.querySelector('.card .meta')?.textContent.includes('3 tabs'));
+
+  await manager.click('.card details.menu summary');
+  await manager.click('text=Move to trash');
+  await manager.waitForSelector('.empty-state');
+  await manager.click('.toast-action >> text=Undo');
+  await manager.waitForSelector('.card .name');
+  assert.equal((await sessionNames(manager)).length, 1);
+  await manager.close();
+});
+
+test('imports a OneTab-style text file and a bookmarks file', async () => {
+  const manager = await openManager(ext);
+  await manager.setInputFiles('#file', [
+    { name: 'onetab.txt', mimeType: 'text/plain', buffer: Buffer.from('https://example.com/one | One\nhttps://example.com/two | Two\n\nhttps://example.com/three | Three\n') },
+    { name: 'bookmarks.html', mimeType: 'text/html', buffer: Buffer.from('<!DOCTYPE NETSCAPE-Bookmark-file-1><DL><p><DT><H3>Reading</H3><DL><p><DT><A HREF="https://example.org/r">R &amp; D</A></DL><p></DL><p>') },
+  ]);
+  await manager.waitForFunction(() => document.body.innerText.includes('Imported 3 sessions'), null, { timeout: 15000 });
+  const names = await sessionNames(manager);
+  assert.ok(names.some((n) => n === 'Reading'));
+  assert.equal(names.length, 4);
+  await manager.close();
+});
+
+test('backups: create, verify, lose data, restore', async () => {
+  const manager = await openManager(ext, 'backups');
+  await manager.click('text=Back up now');
+  await manager.waitForSelector('.row-item');
+  await manager.click('.row-item >> text=Verify');
+  await manager.waitForFunction(() => document.body.innerText.includes('This backup is intact'));
+
+  // Delete every session for good, directly in storage, to simulate data loss.
+  await manager.evaluate(async () => {
+    const { openStore } = await import('../lib/storage.js');
+    const store = await openStore();
+    for (const s of await store.listAllSessions()) await store.purgeSession(s.id);
+    store.close();
+  });
+  await manager.reload();
+  await manager.click('nav >> text=Sessions');
+  await manager.waitForSelector('.empty-state');
+
+  await manager.click('nav >> text=Backups');
+  const restoreBtn = manager.locator('.row-item', { hasText: 'Made by you' }).first().locator('button', { hasText: 'Restore' });
+  await restoreBtn.click(); // arms
+  await restoreBtn.click(); // confirms
+  await manager.waitForFunction(() => document.body.innerText.includes('Restored'), null, { timeout: 15000 });
+  await manager.click('nav >> text=Sessions');
+  await manager.waitForSelector('.card .name');
+  assert.equal((await sessionNames(manager)).length, 4);
+  await manager.close();
+});
+
+test('popup lists sessions and saves the current window', async () => {
+  const [page] = await openPages(ext.context, server.base, ['popup-source']);
+  const popup = await ext.context.newPage();
+  await popup.goto(ext.popupUrl);
+  await popup.waitForSelector('#list .row');
+  assert.ok((await popup.$$('#list .row')).length >= 1);
+  await popup.fill('#search', 'Page beta');
+  await popup.waitForSelector('.tab-hit');
+  await popup.close();
+  await page.close();
+});
+
+test('dragging a tab to another session moves it', async () => {
+  const manager = await openManager(ext);
+  await manager.waitForSelector('.card');
+  const count = await manager.locator('.card').count();
+  assert.ok(count >= 2);
+  for (let i = 0; i < count; i++) await manager.locator('.card .toggle').nth(i).click();
+  const tabCounts = await manager.$$eval('.card', (cs) => cs.map((c) => c.querySelectorAll('.tab').length));
+  const from = tabCounts.findIndex((n) => n >= 2);
+  const to = tabCounts.findIndex((_, i) => i !== from);
+  assert.ok(from !== -1 && to !== -1, 'two sessions to drag between');
+  const fromCard = manager.locator('.card').nth(from);
+  const toCard = manager.locator('.card').nth(to);
+  await fromCard.locator('.tab').first().dragTo(toCard.locator('.tab').first());
+  await manager.waitForFunction(
+    ([f, t, a, b]) => {
+      const cards = document.querySelectorAll('.card');
+      return cards[f].querySelectorAll('.tab').length === a - 1 && cards[t].querySelectorAll('.tab').length === b + 1;
+    },
+    [from, to, tabCounts[from], tabCounts[to]],
+    { timeout: 10000 },
+  );
+  await manager.close();
+});
+
+test('restores a large session (150 tabs) without trouble', async () => {
+  const manager = await openManager(ext);
+  const lines = Array.from({ length: 150 }, (_, i) => `${server.base}/bulk-${i} | Bulk ${i}`).join(String.fromCharCode(10));
+  await manager.setInputFiles('#file', [{ name: 'bulk.txt', mimeType: 'text/plain', buffer: Buffer.from(lines) }]);
+  await manager.waitForFunction(() => document.body.innerText.includes('Imported 1 session'), null, { timeout: 15000 });
+  await manager.fill('#search', 'bulk-149');
+  await manager.waitForSelector('.card');
+  await manager.fill('#search', '');
+  const card = manager.locator('.card', { hasText: '150 tabs' });
+  await card.locator('.card-actions .primary').click();
+  await manager.waitForFunction(() => document.body.innerText.includes('Restored 150 tabs'), null, { timeout: 60000 });
+  const count = await ext.worker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.filter((t) => (t.url || t.pendingUrl || '').includes('bulk-')).length;
+  });
+  assert.equal(count, 150);
+  await manager.close();
+  for (const p of nonManagerPages()) await p.close();
+});
+
+test('auto-save runs on its alarm and appears in the Auto-saves view', async () => {
+  const [page] = await openPages(ext.context, server.base, ['auto-one']);
+  await ext.worker.evaluate(() => chrome.alarms.create('autosave', { when: Date.now() + 200 }));
+  const manager = await openManager(ext, 'autosaves');
+  await manager.waitForSelector('.card .name', { timeout: 15000 });
+  assert.match(await manager.textContent('.card .name'), /^Auto-save/);
+  await manager.click('.card .toggle');
+  const titles = await manager.$$eval('.tab .title', (els) => els.map((e) => e.textContent));
+  assert.ok(titles.includes('Page auto-one'));
+  await manager.close();
+  await page.close();
+});

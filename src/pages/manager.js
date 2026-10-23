@@ -184,7 +184,11 @@ async function applyDrop(payload, toSessionId, beforeTabId) {
   await act(async () => {
     if (payload.kind === 'tab') {
       const res = await moveTab(store, { fromSessionId: payload.sessionId, tabId: payload.tabId, toSessionId, beforeTabId });
-      if (res) toast(payload.sessionId === toSessionId ? 'Tab moved.' : 'Tab moved to the other session.');
+      if (res) {
+        const source = payload.sessionId === toSessionId ? null : await store.getSession(payload.sessionId);
+        if (source?.deletedAt != null) toast('Tab moved. The session it came from is now empty, so it was moved to the trash.');
+        else toast(payload.sessionId === toSessionId ? 'Tab moved.' : 'Tab moved to the other session.');
+      }
     } else if (payload.kind === 'open-tab') {
       await snapshotBeforeChange(store);
       const res = await insertTab(store, toSessionId, { url: payload.url, title: payload.title }, { beforeTabId });
@@ -645,7 +649,7 @@ async function init() {
   store = await getStore();
   loadPrefs();
   $('sort').value = state.sort;
-  for (const btn of document.querySelectorAll('.nav-item')) btn.addEventListener('click', () => setView(btn.dataset.view));
+  for (const btn of document.querySelectorAll('.nav-item')) btn.addEventListener('click', () => { setView(btn.dataset.view); refresh().catch(() => {}); });
   window.addEventListener('hashchange', () => setView(location.hash.slice(1)));
   $('search').addEventListener('input', (e) => { state.query = e.target.value; render(); });
   $('search').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.value = ''; state.query = ''; render(); } });
