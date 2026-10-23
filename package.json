@@ -1,0 +1,18 @@
+{
+  "name": "tab-manager",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-first tab and session manager for Chrome and Edge with automatic backups and safe restore.",
+  "type": "module",
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test test/unit/",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e/",
+    "icons": "node scripts/make-icons.mjs",
+    "package": "node scripts/package.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

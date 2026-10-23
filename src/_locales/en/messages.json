@@ -1,0 +1,21 @@
+{
+  "extName": {
+    "message": "TabAnchor: Tab & Session Manager with Backups",
+    "description": "Working name. Check availability and change before publishing."
+  },
+  "extShortName": {
+    "message": "TabAnchor"
+  },
+  "extDescription": {
+    "message": "Save tabs and windows as sessions, search them, and restore safely. Everything stays on your device, with automatic backups."
+  },
+  "actionTitle": {
+    "message": "TabAnchor"
+  },
+  "cmdSaveWindow": {
+    "message": "Save the current window as a session"
+  },
+  "cmdOpenManager": {
+    "message": "Open the session manager"
+  }
+}
