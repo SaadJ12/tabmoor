@@ -25,7 +25,7 @@
     "type": "module"
   },
   "options_page": "pages/manager.html#settings",
-  "permissions": ["tabs", "tabGroups", "storage", "unlimitedStorage", "alarms", "favicon"],
+  "permissions": ["tabs", "tabGroups", "unlimitedStorage", "alarms", "favicon"],
   "commands": {
     "save-window": {
       "suggested_key": { "default": "Alt+Shift+S" },

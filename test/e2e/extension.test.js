@@ -39,6 +39,8 @@ test('saves a window, then restores it as lazy placeholders with the real addres
   await manager.click('.card .toggle');
   const titles = await manager.$$eval('.tab .title', (els) => els.map((e) => e.textContent));
   assert.deepEqual(titles, ['Page alpha', 'Page beta', 'Page gamma']);
+  const rowText = await manager.$$eval('.tab', (els) => els.map((e) => e.textContent));
+  assert.ok(rowText.every((t) => !/null|undefined/.test(t)), 'no stray null/undefined text in tab rows');
 
   for (const p of pages) await p.close();
   await manager.click('.card .card-actions .primary'); // Restore

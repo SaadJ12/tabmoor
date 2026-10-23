@@ -21,7 +21,7 @@ async function restore(sessionId, tabIds) {
 
 function renderSessions() {
   listEl.replaceChildren();
-  const recent = sortSessions(sessions.filter((s) => s.source === 'manual'), 'newest').slice(0, 6);
+  const recent = sortSessions(sessions.filter((s) => s.source !== 'auto'), 'newest').slice(0, 6);
   if (!recent.length) {
     listEl.append(h('div', { class: 'empty' }, 'No saved sessions yet. Use “Save this window” to keep your open tabs safe.'));
     return;

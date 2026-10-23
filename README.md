@@ -1,38 +1,61 @@
 # TabAnchor (working name)
 
-A local-first tab and session manager for Chrome and Edge. It is built around the problems reviewers of the existing tools report most: lost saved tabs, backups that silently fail, browsers crashing when a large session is restored, and click-heavy workflows.
+A local-first tab and session manager for Chrome and Edge. It is built around the problems that reviewers of the existing tools report most: saved tabs that vanish, backups that silently do not run, browsers that crash when a large session is restored, and click-heavy workflows.
 
-> The name "TabAnchor" is a placeholder. Every obvious tab-manager name already has a listing, so check availability in the store before publishing and change `extName` in `src/_locales/en/messages.json`.
+> "TabAnchor" is a placeholder. Every obvious tab-manager name already has a listing in the stores, so check availability before publishing and change `extName` in `src/_locales/en/messages.json`.
 
 ## Status
-Work in progress, version 0.1.0. Not yet published.
+Version 0.1.0, feature complete for a first release, not yet published. Free, with no licensing code. See "Roadmap" for how a paid tier could be added.
 
-## Principles
-- Everything stays on the device. No account, no servers, no analytics.
-- Nothing is permanently deleted without a recoverable copy: deleted sessions go to a trash, and versioned backups are kept automatically.
-- Restoring a large session must not crash the browser: tabs are opened in throttled batches and load lazily.
-- Minimal permissions, no host permissions.
+## What it does
+- **Sessions.** Save the current window or all windows (tabs, order, pinned state, tab groups). Optional "save and close tabs" (pinned tabs stay open).
+- **Safe restore.** New window or current window, or a single tab. Tabs open in throttled batches as light placeholder pages that load when first shown; the active tab loads immediately. Groups and pinned tabs are recreated. Runs in the service worker so closing the popup cannot cut a restore short.
+- **Never lose data.** Soft-delete trash (30 days), undo for deleted sessions and removed tabs, rolling auto-saves, and versioned gzip snapshots that are checksummed and read back after writing. A failed backup is reported in the popup and manager. A safety snapshot is taken before destructive changes and before restoring a backup.
+- **Find and organise.** Multi-word search over titles and addresses with highlighting, six sort orders, inline rename, drag and drop between sessions, drag from the open-tabs panel (tabs you already saved are marked), duplicate removal.
+- **Import and export.** JSON (lossless), OneTab-style text, bookmarks HTML, plain link lists; export to JSON, text, Markdown and bookmarks HTML.
+- **Privacy.** No account, no network requests, no analytics, no host permissions. Incognito windows are never read.
 
 ## Development
-Requires Node 20 or newer.
+Requires Node 20 or newer. Windows, macOS and Linux work for unit tests; the end-to-end tests need a Chromium-based browser (see below).
 
 ```bash
-npm install        # dev dependencies only
-npm test           # unit tests
-npm run build      # copies src/ to dist/ (load dist/ as an unpacked extension)
-npm run test:e2e   # end-to-end tests in a real Chromium
-npm run package    # builds release/<name>-<version>.zip for the stores
+npm install        # dev dependencies only (fake-indexeddb, playwright, fflate)
+npm test           # 68 unit tests, no browser needed
+npm run build      # copies src/ to dist/; load dist/ as an unpacked extension
+npm run test:e2e   # end-to-end tests in a real browser (builds first)
+npm run package    # runs policy checks and writes release/tabanchor-<version>.zip
+node scripts/screenshots.mjs   # regenerates store/screenshots/ from sample data
 ```
 
 Load `dist/` through `chrome://extensions` (Developer mode, "Load unpacked").
 
+### End-to-end tests
+They use Playwright. On Windows they use the installed Microsoft Edge by default (Playwright's own Chromium needs a newer Visual C++ runtime than some machines have); elsewhere Playwright's Chromium. Override with `E2E_CHANNEL=chromium|chrome|msedge`, and set `E2E_HEADED=1` to watch.
+
+Playwright makes every tab look visible, so lazy placeholders load immediately in those tests. The real behaviour (placeholders stay unloaded until their tab is shown) is checked separately by `node test/manual/lazy-restore-real-edge.mjs` on Windows with Edge installed; it drives the browser over raw CDP without Playwright. Last result: 11 of 12 restored tabs stayed placeholders with their saved titles, and activating one loaded only that page.
+
 ## Layout
-- `src/lib/` storage, backups, import/export, restore and search logic (no UI)
-- `src/background/` service worker (alarms, shortcuts)
+- `src/lib/` storage, backups, capture, restore, import/export, search and edit actions (no UI; unit tested with a fake `chrome` API)
+- `src/background/` service worker (alarms, shortcuts, restore handler)
 - `src/pages/` popup, manager page and the lazy-restore placeholder
-- `test/unit/` Node tests; `test/e2e/` browser tests
-- `store/` listing text, privacy policy and the upload checklist
-- `scripts/` build, icon and packaging scripts
+- `test/unit/`, `test/e2e/`, `test/manual/`
+- `store/` listing text, privacy policy, upload checklist, manual test plan, screenshots
+- `scripts/` build, icons, packaging and screenshot scripts
+
+## Design notes
+- Manifest V3, ES modules loaded directly (no bundler, no remote code). Permissions: `tabs`, `tabGroups`, `unlimitedStorage`, `alarms`, `favicon`.
+- Data lives in IndexedDB (`sessions`, `snapshots`, `settings`). The service worker keeps no state in memory.
+- Sessions hold windows, tabs and tab groups. A lazy placeholder tab is unwrapped to its real address when saved, so a saved session never contains placeholder URLs.
+- The lazy placeholder only navigates to `http(s)` addresses.
+
+## Known limits
+- Memory savings from lazy restore follow from unloaded pages and were verified functionally, but have not been benchmarked against real heavy sites.
+- No cross-device sync (the browser's sync storage is far too small for sessions; sync needs a backend or the user's own cloud, see Roadmap).
+- Edge and Chrome behaviour was tested on Edge 156 automatically; Chrome should behave the same but has not been run here. Use `store/TESTING.md`.
+- Session Buddy and Toby imports are not supported: their export formats could not be verified. Their bookmarks or text exports work.
+
+## Roadmap (not built)
+Ideas for a paid "Pro" tier, to be decided after seeing real usage: encrypted sync through the user's own storage, scheduled backup files written to disk, unlimited auto-save history, rules to group tabs automatically. Chrome has no built-in payments, so a paid tier needs an outside processor and a licence check, which is deliberately left out of 0.1.0.
 
 ## Licence
 Proprietary for now. See `LICENSE`.

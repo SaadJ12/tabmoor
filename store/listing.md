@@ -1,0 +1,78 @@
+# Store listing text (Chrome Web Store and Microsoft Edge Add-ons)
+
+> The name below is a placeholder. Check that it is free in both stores and that you are comfortable with it before submitting, then change `extName` in `src/_locales/en/messages.json` to match.
+
+## Name (max 75 characters)
+TabAnchor: Tab & Session Manager with Backups
+
+## Short description (max 132 characters, this is also the manifest description)
+Save tabs and windows as sessions, search them, and restore safely. Everything stays on your device, with automatic backups.
+
+## Category
+Productivity (Chrome Web Store) / Productivity (Edge Add-ons)
+
+## Detailed description
+
+Save your open tabs, find them again, and bring them back without crashing your browser.
+
+TabAnchor turns a messy window into a saved session. Restore it whenever you like, in one click.
+
+**Built so you do not lose your tabs**
+- Automatic backups: compressed, checked and read back to prove they work. If one ever fails, you are told.
+- Deleted sessions go to a trash for 30 days, and every risky change is backed up first.
+- Auto-save keeps a rolling copy of everything that is open, so a crash or a stray "close window" costs you minutes, not hours.
+- Undo for removed tabs and deleted sessions.
+
+**Restore big sessions safely**
+- Tabs open in small batches and load only when you look at them, so restoring hundreds of tabs does not freeze or crash the browser.
+- Tab groups, pinned tabs and tab order come back as they were.
+- Open the whole session, restore it into the current window, or click a single tab.
+
+**Find things fast**
+- Search across the titles and addresses of every saved tab, with matches highlighted.
+- Sort by newest, recently opened, name or size. Rename sessions with one click.
+- Drag tabs between sessions, reorder them, or drag in tabs from your open window. Tabs you have already saved are marked.
+- Remove duplicate tabs from a session in two clicks.
+
+**Yours to keep**
+- Import from a plain list of links (including OneTab-style text exports) or a bookmarks file.
+- Export any session, or everything, as JSON, text, Markdown or a bookmarks file.
+- No account, no servers, no tracking. Sessions and backups stay on your device. Incognito windows are never read.
+
+**Shortcuts**
+- Alt+Shift+S: save the current window. Alt+Shift+M: open the manager. Change them any time in your browser's shortcut settings.
+
+Works in Chrome and Microsoft Edge.
+
+## Single purpose statement (Chrome Web Store, Privacy practices tab)
+Save the user's open browser tabs and windows as named sessions that can be searched, backed up and restored.
+
+## Permission justifications
+| Permission | Why it is needed |
+|---|---|
+| `tabs` | Reads the address and title of open tabs so they can be saved, and opens, activates and closes tabs when the user restores a session or chooses "Save & close tabs". |
+| `tabGroups` | Saves tab group names, colours and membership, and recreates the groups when a session is restored. |
+| `unlimitedStorage` | Sessions and versioned backups are kept in local browser storage. Large collections plus backups can exceed the default quota, and losing data to a full quota would defeat the purpose. |
+| `alarms` | Schedules the periodic auto-save, the backup check and the cleanup of old trash while the background service worker is asleep. |
+| `favicon` | Shows each saved tab's site icon in the manager, using the browser's own icon cache. No network request is made by the extension. |
+
+No host permissions are requested, and the extension does not read page content.
+
+## Data usage disclosures (Chrome Web Store, Privacy practices tab)
+- Data collected by the developer: none. All data stays on the user's device.
+- The extension handles "web history" (the addresses of saved tabs) locally, only to provide its single purpose.
+- Not sold, not used for anything unrelated to the single purpose, not used for credit or lending decisions. Tick all three certification boxes.
+- Remote code: none. All code ships inside the package.
+
+## Promotional text for the Edge Add-ons "What's new / notes for certification"
+Everything runs locally. To test: open several tabs, click the toolbar icon, choose "Save this window", close the tabs, then open the manager (Alt+Shift+M) and press Restore.
+
+## Screenshots (1280x800) and promo images, in `store/screenshots/`
+1. `1-sessions.png` Sessions with tab groups
+2. `2-search.png` Search with highlighted matches
+3. `3-drag-and-drop.png` Open tabs panel and drag and drop
+4. `4-backups.png` Verified backups
+5. `5-popup.png` The popup
+- `promo-small-440x280.png` small promo tile, `promo-marquee-1400x560.png` marquee
+
+Regenerate them with `npm run build && node scripts/screenshots.mjs`. They use made-up sample data only.

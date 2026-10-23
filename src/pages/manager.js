@@ -221,9 +221,9 @@ function startRename(session, nameEl) {
 
 function tabRow(session, tab, nextId, inGroup, query, editable) {
   const row = h('div', { class: `tab${inGroup ? ' in-group' : ''}`, draggable: editable ? 'true' : null, dataset: { tabId: tab.id, nextId: nextId ?? '' } });
+  row.append(favicon(tab.url));
+  if (tab.pinned) row.append(h('span', { class: 'pin', title: 'Pinned' }, '📌'));
   row.append(
-    favicon(tab.url),
-    tab.pinned ? h('span', { class: 'pin', title: 'Pinned' }, '📌') : null,
     h('button', { class: 'title', title: `Open ${tab.url}`, onclick: () => restore(session, { tabIds: [tab.id], target: 'current-window', lazy: false }) }, mark(tab.title || tab.url, query)),
     h('span', { class: 'url', title: tab.url }, mark(tab.url, query)),
   );
