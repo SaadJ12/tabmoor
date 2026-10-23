@@ -13,7 +13,7 @@ Productivity (Chrome Web Store) / Productivity (Edge Add-ons)
 
 ## Detailed description
 
-Save your open tabs, find them again, and bring them back without crashing your browser.
+Save your open tabs, find them again, and bring them back safely.
 
 Tabmoor turns a messy window into a saved session. Restore it whenever you like, in one click.
 
@@ -24,7 +24,7 @@ Tabmoor turns a messy window into a saved session. Restore it whenever you like,
 - Undo for removed tabs and deleted sessions.
 
 **Restore big sessions safely**
-- Tabs open in small batches and load only when you look at them, so restoring hundreds of tabs does not freeze or crash the browser.
+- Tabs open in small batches and load only when you look at them, which keeps a big restore light on your browser.
 - Tab groups, pinned tabs and tab order come back as they were.
 - Open the whole session, restore it into the current window, or click a single tab.
 - If the extension updates while unloaded tabs are open, it reopens them.

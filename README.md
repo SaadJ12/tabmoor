@@ -4,6 +4,12 @@ A local-first tab and session manager for Chrome and Edge. It is built around th
 
 > About the name: "Tabmoor" (to moor is to anchor) was chosen because the obvious tab-manager names already have listings. On 2026-10-24 it had no match in the Chrome Web Store data (StoreTally) and none found on the web, but that was not a formal trademark search. Check the store again right before uploading. To rename, change `extName` and `extShortName` in `src/_locales/en/messages.json`.
 
+## What was and was not proven about restoring
+- **Proven:** lazy placeholders stay unloaded until their tab is shown, in a real, non-automated Edge window with **12** tabs (`test/manual/lazy-restore-real-edge.mjs`).
+- **Proven, but a different thing:** a batched restore of a large session (150 tabs once, 60 by default now) completes without errors in the Playwright tests. Playwright makes every tab look visible, so in those runs all pages loaded at once. They say nothing about lazy loading or memory.
+- **Not measured:** the memory saving of lazy loading, and behaviour with hundreds of tabs. The design reasoning (unloaded pages use no memory) is sound but is not a measurement.
+- Full list of the gaps this product targets, with evidence and status: `GAPS.md`.
+
 ## Status
 Version 0.1.0, feature complete for a first release, not yet published. Free, with no licensing code. See "Roadmap" for how a paid tier could be added.
 
