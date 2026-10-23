@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TabAnchor</title>
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="popup.css">
+  <script type="module" src="popup.js"></script>
+</head>
+<body>
+  <header>
+    <h1>TabAnchor</h1>
+    <button id="open-manager" class="ghost" title="Open the full manager (Alt+Shift+M)">Manager</button>
+  </header>
+
+  <section class="actions" aria-label="Save tabs">
+    <button id="save-window" class="primary" title="Alt+Shift+S">Save this window</button>
+    <button id="save-all">Save all windows</button>
+    <button id="save-close" title="Save this window, then close its tabs (pinned tabs stay open)">Save &amp; close tabs</button>
+  </section>
+
+  <label class="visually-hidden" for="search">Search saved tabs</label>
+  <input id="search" type="search" placeholder="Search saved tabs and sessions" autocomplete="off">
+
+  <main id="list" aria-live="polite"></main>
+
+  <footer id="status" class="muted"></footer>
+</body>
+</html>

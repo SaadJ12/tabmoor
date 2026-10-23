@@ -1,0 +1,221 @@
+/* Shared design tokens and base styles for the popup and the manager. */
+:root {
+  color-scheme: light dark;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f1f3f6;
+  --border: #dfe3ea;
+  --fg: #0f172a;
+  --muted: #5b6678;
+  --accent: #2563eb;
+  --accent-fg: #ffffff;
+  --accent-soft: #e6eefd;
+  --danger: #b91c1c;
+  --danger-soft: #fdeaea;
+  --ok: #15803d;
+  --mark: #fff1a8;
+  --shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 16px rgba(15, 23, 42, 0.06);
+  --radius: 10px;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    --bg: #0e1420;
+    --surface: #151c2b;
+    --surface-2: #1c2538;
+    --border: #2a3550;
+    --fg: #e6ebf5;
+    --muted: #98a4bd;
+    --accent: #6ea0ff;
+    --accent-fg: #0b1220;
+    --accent-soft: #1b2a4a;
+    --danger: #ff8a8a;
+    --danger-soft: #3a1c22;
+    --ok: #5fd08a;
+    --mark: #5c4d12;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.35);
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0e1420;
+  --surface: #151c2b;
+  --surface-2: #1c2538;
+  --border: #2a3550;
+  --fg: #e6ebf5;
+  --muted: #98a4bd;
+  --accent: #6ea0ff;
+  --accent-fg: #0b1220;
+  --accent-soft: #1b2a4a;
+  --danger: #ff8a8a;
+  --danger-soft: #3a1c22;
+  --ok: #5fd08a;
+  --mark: #5c4d12;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 14px/1.45 var(--font);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+
+button:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  filter: brightness(1.08);
+  background: var(--accent);
+}
+
+button.danger {
+  color: var(--danger);
+}
+
+button.ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+button.ghost:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+input[type='search'],
+input[type='text'],
+select {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  border: 0;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.favicon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.favicon-missing {
+  visibility: hidden;
+}
+
+mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+}
+
+#toasts {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 8px;
+  z-index: 50;
+  max-width: min(92vw, 520px);
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--fg);
+  color: var(--bg);
+  padding: 10px 14px;
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+
+.toast-action {
+  background: transparent;
+  border: 1px solid currentColor;
+  color: inherit;
+  padding: 3px 10px;
+}
+
+.group-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+  background: #9aa4b5;
+}
+.group-dot[data-color='blue'] { background: #3b82f6; }
+.group-dot[data-color='red'] { background: #ef4444; }
+.group-dot[data-color='yellow'] { background: #eab308; }
+.group-dot[data-color='green'] { background: #22c55e; }
+.group-dot[data-color='pink'] { background: #ec4899; }
+.group-dot[data-color='purple'] { background: #a855f7; }
+.group-dot[data-color='cyan'] { background: #06b6d4; }
+.group-dot[data-color='orange'] { background: #f97316; }
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

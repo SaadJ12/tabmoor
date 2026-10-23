@@ -1,0 +1,133 @@
+// Background service worker. It holds no state in memory (Chrome stops it when idle): all work
+// is driven by alarms, shortcuts and messages, and everything is stored in IndexedDB.
+import { openStore } from '../lib/storage.js';
+import { saveOpenTabs } from '../lib/capture.js';
+import { runAutosave, runScheduledBackup } from '../lib/autosave.js';
+import { restoreSession } from '../lib/restore.js';
+import { notifyChanged } from '../lib/channel.js';
+
+const ALARMS = { autosave: 'autosave', backup: 'backup', purge: 'purge' };
+
+let storePromise;
+function getStore() {
+  storePromise ??= openStore();
+  return storePromise;
+}
+
+async function scheduleAlarms() {
+  const store = await getStore();
+  const settings = await store.getSettings();
+  await chrome.alarms.clear(ALARMS.autosave);
+  if (settings.autosaveEnabled) {
+    chrome.alarms.create(ALARMS.autosave, { delayInMinutes: 1, periodInMinutes: Math.max(1, settings.autosaveMinutes) });
+  }
+  // The backup alarm only checks whether a backup is due; the interval is a setting.
+  chrome.alarms.create(ALARMS.backup, { delayInMinutes: 2, periodInMinutes: 30 });
+  chrome.alarms.create(ALARMS.purge, { delayInMinutes: 5, periodInMinutes: 24 * 60 });
+}
+
+async function recordError(where, err) {
+  console.error(`[TabAnchor] ${where} failed`, err);
+  try {
+    const store = await getStore();
+    await store.setMeta('lastError', { where, message: String(err?.message ?? err), at: Date.now() });
+  } catch {
+    /* nothing more we can do */
+  }
+}
+
+chrome.runtime.onInstalled.addListener(() => {
+  scheduleAlarms().catch((err) => recordError('install', err));
+});
+
+chrome.runtime.onStartup.addListener(() => {
+  scheduleAlarms().catch((err) => recordError('startup', err));
+});
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
+  try {
+    const store = await getStore();
+    const settings = await store.getSettings();
+    if (alarm.name === ALARMS.autosave && settings.autosaveEnabled) {
+      const r = await runAutosave(store, chrome, { keep: settings.autosaveKeep });
+      if (r.saved) notifyChanged();
+    } else if (alarm.name === ALARMS.backup) {
+      await runScheduledBackup(store, { intervalHours: settings.snapshotHours });
+    } else if (alarm.name === ALARMS.purge) {
+      await store.purgeTrashOlderThan(settings.trashDays * 24 * 3600 * 1000);
+    }
+  } catch (err) {
+    await recordError(alarm.name, err);
+  }
+});
+
+async function flashBadge(text, color) {
+  await chrome.action.setBadgeBackgroundColor({ color });
+  await chrome.action.setBadgeText({ text });
+  setTimeout(() => chrome.action.setBadgeText({ text: '' }), 2000);
+}
+
+async function openManager() {
+  const url = chrome.runtime.getURL('pages/manager.html');
+  const existing = await chrome.tabs.query({ url });
+  if (existing.length) {
+    await chrome.tabs.update(existing[0].id, { active: true });
+    await chrome.windows.update(existing[0].windowId, { focused: true });
+  } else {
+    await chrome.tabs.create({ url });
+  }
+}
+
+chrome.commands.onCommand.addListener(async (command) => {
+  try {
+    if (command === 'save-window') {
+      const store = await getStore();
+      const settings = await store.getSettings();
+      const saved = await saveOpenTabs(store, chrome, { scope: 'window', closeAfter: settings.closeAfterSave });
+      notifyChanged();
+      await flashBadge(saved ? String(saved.tabCount) : '0', saved ? '#16a34a' : '#64748b');
+    } else if (command === 'open-manager') {
+      await openManager();
+    }
+  } catch (err) {
+    await recordError(command, err);
+    await flashBadge('!', '#dc2626');
+  }
+});
+
+// Restoring runs here, not in the popup: opening a new window closes the popup, which would
+// stop a restore half way. The service worker stays alive while its extension calls are pending.
+async function handleRestore(message) {
+  const store = await getStore();
+  const session = await store.getSession(message.sessionId);
+  if (!session) throw new Error('That session no longer exists');
+  const settings = await store.getSettings();
+  const options = {
+    lazy: message.lazy ?? settings.lazyRestore,
+    target: message.target === 'current-window' ? 'current-window' : 'new-window',
+    selection: Array.isArray(message.tabIds) ? new Set(message.tabIds) : null,
+  };
+  if (options.target === 'current-window') {
+    options.windowId = (await chrome.windows.getLastFocused({ windowTypes: ['normal'] })).id;
+  }
+  const result = await restoreSession(chrome, session, options);
+  await store.markOpened(session.id);
+  notifyChanged();
+  return result;
+}
+
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'settings-changed') {
+    scheduleAlarms().catch((err) => recordError('settings', err));
+  } else if (message?.type === 'restore-session') {
+    handleRestore(message).then(
+      (result) => sendResponse({ ok: true, result }),
+      (err) => {
+        recordError('restore', err);
+        sendResponse({ ok: false, error: String(err?.message ?? err) });
+      },
+    );
+    return true; // keep the message channel open for the async response
+  }
+  return false;
+});
