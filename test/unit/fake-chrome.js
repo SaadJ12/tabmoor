@@ -24,6 +24,9 @@ export function fakeChrome({ windows = [], groups = [] } = {}) {
       async getCurrent() {
         return state.windows[0] ?? { id: 1, type: 'normal', tabs: [] };
       },
+      async getLastFocused() {
+        return state.windows[0] ?? { id: 1, type: 'normal', tabs: [] };
+      },
       async create({ url, focused }) {
         calls.push({ fn: 'windows.create', url, focused });
         const id = nextWindowId++;

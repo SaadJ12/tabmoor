@@ -37,6 +37,17 @@ export async function removeTab(store, sessionId, tabId, now = Date.now()) {
   return updated && removed ? { session: updated, ...removed } : null;
 }
 
+// Puts a tab removed by removeTab back where it was, bringing the session out of the trash
+// if removing that tab had emptied it.
+export async function undoRemoveTab(store, sessionId, removed, now = Date.now()) {
+  return store.updateSession(sessionId, (s) => {
+    while (s.windows.length <= removed.windowIndex) s.windows.push({ tabs: [] });
+    const tabs = s.windows[removed.windowIndex].tabs;
+    tabs.splice(Math.min(removed.tabIndex, tabs.length), 0, removed.tab);
+    s.deletedAt = null;
+  }, now);
+}
+
 // Inserts a tab (plain {url,title,pinned} or a full tab). beforeTabId places it before that tab;
 // otherwise it is appended to the last window.
 export async function insertTab(store, sessionId, tabLike, { beforeTabId = null, now = Date.now() } = {}) {

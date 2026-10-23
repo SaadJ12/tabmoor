@@ -5,6 +5,7 @@ import {
   renameSession,
   deleteSession,
   removeTab,
+  undoRemoveTab,
   insertTab,
   moveTab,
   dedupeSession,
@@ -46,6 +47,21 @@ test('removeTab returns what is needed to undo it', async () => {
   assert.equal(res.tab.url, 'https://a2.com');
   assert.deepEqual(urls(res.session), ['https://a1.com', 'https://a3.com']);
   assert.equal(await removeTab(store, a.id, 'nope'), null);
+});
+
+test('undoRemoveTab restores the tab at its old position, even after the session was emptied', async () => {
+  const { store, a, b } = await setup();
+  const removed = await removeTab(store, a.id, a.windows[0].tabs[1].id);
+  await undoRemoveTab(store, a.id, removed);
+  assert.deepEqual(urls(await store.getSession(a.id)), ['https://a1.com', 'https://a2.com', 'https://a3.com']);
+
+  await removeTab(store, b.id, b.windows[0].tabs[0].id);
+  const last = await removeTab(store, b.id, b.windows[0].tabs[1].id);
+  assert.equal((await store.listSessions({ trash: true })).length, 1);
+  await undoRemoveTab(store, b.id, last);
+  const back = await store.getSession(b.id);
+  assert.equal(back.deletedAt, null);
+  assert.deepEqual(urls(back), ['https://b2.com']);
 });
 
 test('removing the last tab of a session sends it to the trash', async () => {

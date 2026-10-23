@@ -13,7 +13,7 @@ export async function captureWindows(api, { scope = 'window', windowId } = {}) {
   if (scope === 'all') {
     wins = await api.windows.getAll({ populate: true });
   } else {
-    wins = [windowId != null ? await api.windows.get(windowId, { populate: true }) : await api.windows.getCurrent({ populate: true })];
+    wins = [windowId != null ? await api.windows.get(windowId, { populate: true }) : await api.windows.getLastFocused({ populate: true })];
   }
   wins = wins.filter((w) => w && w.type === 'normal' && !w.incognito);
 
