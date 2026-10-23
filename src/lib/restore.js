@@ -32,7 +32,7 @@ export async function restoreSession(
     .map((w) => ({ tabs: w.tabs.filter((t) => !selection || selection.has(t.id)) }))
     .filter((w) => w.tabs.length);
   const total = plan.reduce((n, w) => n + w.tabs.length, 0);
-  const result = { windows: 0, tabs: 0, failures: [] };
+  const result = { windows: 0, tabs: 0, failures: [], placeholders: [] }; // placeholders: lazy tabs opened
   let done = 0;
   let sinceBreak = 0;
 
@@ -87,6 +87,7 @@ export async function restoreSession(
         const made = await api.tabs.create(props);
         created.set(t.id, made.id);
         result.tabs += 1;
+        if (!loadNow) result.placeholders.push({ tabId: made.id, windowId: winId, url: t.url, title: t.title ?? '', pinned: t.pinned });
       } catch (err) {
         result.failures.push({ url: t.url, error: String(err?.message ?? err) });
       }

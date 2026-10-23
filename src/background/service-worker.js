@@ -4,6 +4,7 @@ import { openStore } from '../lib/storage.js';
 import { saveOpenTabs } from '../lib/capture.js';
 import { runAutosave, runScheduledBackup } from '../lib/autosave.js';
 import { restoreSession } from '../lib/restore.js';
+import { addPending, dropPendingTab, clearPending, recoverPending } from '../lib/pending.js';
 import { notifyChanged } from '../lib/channel.js';
 
 const ALARMS = { autosave: 'autosave', backup: 'backup', purge: 'purge' };
@@ -36,12 +37,37 @@ async function recordError(where, err) {
   }
 }
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
   scheduleAlarms().catch((err) => recordError('install', err));
+  // An extension update closes unloaded placeholder tabs (they are extension pages). Reopen them.
+  if (details.reason === 'update') {
+    getStore()
+      .then((store) => recoverPending(chrome, store))
+      .then((r) => r.recovered && notifyChanged())
+      .catch((err) => recordError('recover', err));
+  }
 });
 
 chrome.runtime.onStartup.addListener(() => {
   scheduleAlarms().catch((err) => recordError('startup', err));
+  // The browser restores its own tabs on startup, with new ids, so forget the old list.
+  getStore()
+    .then((store) => clearPending(store))
+    .catch((err) => recordError('startup-clear', err));
+});
+
+// A placeholder stops being pending once it loads its real page or is closed.
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  if (!changeInfo.url || changeInfo.url.includes('/pages/lazy.html')) return;
+  getStore()
+    .then((store) => dropPendingTab(store, tabId))
+    .catch((err) => recordError('pending-update', err));
+});
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  getStore()
+    .then((store) => dropPendingTab(store, tabId))
+    .catch((err) => recordError('pending-remove', err));
 });
 
 chrome.alarms.onAlarm.addListener(async (alarm) => {
@@ -111,6 +137,7 @@ async function handleRestore(message) {
     options.windowId = (await chrome.windows.getLastFocused({ windowTypes: ['normal'] })).id;
   }
   const result = await restoreSession(chrome, session, options);
+  await addPending(store, result.placeholders);
   await store.markOpened(session.id);
   notifyChanged();
   return result;

@@ -131,11 +131,11 @@ try {
     w.close();
     return out;
   })());
-  await sleep(4000);
+  await sleep(7000);
   const sw3 = await waitFor(async () => (await json('/json')).find((t) => t.type === 'service_worker' && t.url.includes('service-worker.js')));
   const w3 = cdp(sw3.webSocketDebuggerUrl);
   const afterReload = JSON.parse(await w3.eval(`chrome.tabs.query({}).then((tabs) => JSON.stringify(tabs.filter((t) => /real-|lazy\.html/.test(t.url || t.pendingUrl || '')).map((t) => ({ url: t.url, title: t.title }))))`));
-  console.log(`extension reload: restored tabs before = ${beforeReload}, after = ${afterReload.length}`);
+  console.log(`extension reload: restored tabs before = ${beforeReload}, after recovery = ${afterReload.length} (expected: the same number, reopened as placeholders)`);
   console.log('sample after reload:', afterReload.slice(0, 3));
   w3.close();
 } finally {
