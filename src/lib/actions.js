@@ -156,3 +156,25 @@ export async function savedUrlSet(store) {
   for (const s of sessions) for (const w of s.windows) for (const t of w.tabs) set.add(t.url);
   return set;
 }
+
+// Replaces a session's tabs and groups with freshly captured ones, keeping its name and id.
+// Returns the previous contents so the change can be undone with revertReplace.
+export async function replaceWithCaptured(store, sessionId, captured, now = Date.now()) {
+  if (!captured?.windows?.length) return null;
+  await snapshotBeforeChange(store, now);
+  let previous = null;
+  const updated = await store.updateSession(sessionId, (s) => {
+    previous = { windows: s.windows, groups: s.groups };
+    s.windows = captured.windows.map((w) => ({ tabs: w.tabs.map((t) => ({ ...t })) }));
+    s.groups = captured.groups.map((g) => ({ ...g }));
+  }, now);
+  return updated ? { session: updated, previous } : null;
+}
+
+export function revertReplace(store, sessionId, previous, now = Date.now()) {
+  return store.updateSession(sessionId, (s) => {
+    s.windows = previous.windows;
+    s.groups = previous.groups;
+    s.deletedAt = null;
+  }, now);
+}

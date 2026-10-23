@@ -308,3 +308,29 @@ test('the scheduled backup alarm makes a verified snapshot when one is due', asy
   await manager.waitForFunction(() => document.body.innerText.includes('This backup is intact'));
   await manager.close();
 });
+
+test('Replace with this window swaps a session’s tabs, keeps its name, and can be undone', async () => {
+  const manager = await openManager(ext);
+  await manager.setInputFiles('#file', [{ name: 'rep.txt', mimeType: 'text/plain', buffer: Buffer.from(['https://example.com/old-one | Old one', 'https://example.com/old-two | Old two'].join(String.fromCharCode(10))) }]);
+  await manager.waitForFunction(() => document.body.innerText.includes('Imported 1 session'), null, { timeout: 15000 });
+  const [page] = await openPages(ext.context, server.base, ['replace-new']);
+  await manager.bringToFront();
+  const card = manager.locator('.card', { hasText: 'Old one' }).first().or(manager.locator('.card').first());
+  await manager.fill('#search', 'old-one');
+  await manager.waitForSelector('.card');
+  const target = manager.locator('.card').first();
+  const name = await target.locator('.name').textContent();
+  await target.locator('details.menu summary').click();
+  await manager.click("text=Replace with this window's tabs");
+  await manager.waitForFunction(() => document.body.innerText.includes('Replaced with'), null, { timeout: 15000 });
+  await manager.fill('#search', 'replace-new');
+  await manager.waitForSelector('.card .tab .title');
+  const found = manager.locator('.card', { hasText: 'Page replace-new' }).first();
+  assert.equal(await found.locator('.name').textContent(), name, 'name kept');
+  void card;
+  await manager.click('.toast-action >> text=Undo');
+  await manager.fill('#search', 'old-two');
+  await manager.waitForSelector('.card .tab .title', { timeout: 10000 });
+  await manager.close();
+  await page.close();
+});

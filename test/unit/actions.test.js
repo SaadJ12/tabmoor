@@ -11,6 +11,8 @@ import {
   dedupeSession,
   keepAutosave,
   savedUrlSet,
+  replaceWithCaptured,
+  revertReplace,
 } from '../../src/lib/actions.js';
 
 const urls = (s) => s.windows.flatMap((w) => w.tabs.map((t) => t.url));
@@ -131,4 +133,30 @@ test('savedUrlSet ignores trashed sessions', async () => {
   const set = await savedUrlSet(store);
   assert.ok(set.has('https://a1.com'));
   assert.ok(!set.has('https://b1.com'));
+});
+
+test('replaceWithCaptured swaps the tabs but keeps name and id, and can be reverted', async () => {
+  const { store, a } = await setup();
+  const captured = {
+    windows: [{ tabs: [tab('https://new1.com'), tab('https://new2.com')] }],
+    groups: [{ id: 'g1', title: 'New', color: 'red', collapsed: false }],
+  };
+  const res = await replaceWithCaptured(store, a.id, captured);
+  assert.equal(res.session.id, a.id);
+  assert.equal(res.session.name, 'A');
+  assert.deepEqual(urls(res.session), ['https://new1.com', 'https://new2.com']);
+  assert.equal(res.session.tabCount, 2);
+  assert.equal(res.session.groups[0].title, 'New');
+  assert.ok((await store.listSnapshots()).length >= 1, 'a safety snapshot was taken first');
+
+  await revertReplace(store, a.id, res.previous);
+  const back = await store.getSession(a.id);
+  assert.deepEqual(urls(back), ['https://a1.com', 'https://a2.com', 'https://a3.com']);
+  assert.equal(back.tabCount, 3);
+});
+
+test('replaceWithCaptured refuses an empty capture and leaves the session alone', async () => {
+  const { store, a } = await setup();
+  assert.equal(await replaceWithCaptured(store, a.id, { windows: [], groups: [] }), null);
+  assert.equal((await store.getSession(a.id)).tabCount, 3);
 });

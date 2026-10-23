@@ -2,7 +2,8 @@ import { saveOpenTabs } from '../lib/capture.js';
 import { searchSessions, sortSessions, highlightParts } from '../lib/search.js';
 import { exportJson, exportText, exportMarkdown, exportBookmarksHtml, parseImport } from '../lib/io.js';
 import { createSnapshot, readSnapshotPayload, restoreSnapshot, verifySnapshot, snapshotBeforeChange, pruneSnapshots } from '../lib/backup.js';
-import { renameSession, deleteSession, removeTab, undoRemoveTab, insertTab, moveTab, dedupeSession, keepAutosave } from '../lib/actions.js';
+import { renameSession, deleteSession, removeTab, undoRemoveTab, insertTab, moveTab, dedupeSession, keepAutosave, replaceWithCaptured, revertReplace } from '../lib/actions.js';
+import { captureWindows } from '../lib/capture.js';
 import { notifyChanged, onChanged } from '../lib/channel.js';
 import { isSavableUrl } from '../lib/model.js';
 import { h, getStore, favicon, relativeTime, formatDateTime, formatBytes, plural, toast, downloadText, applyTheme } from './common.js';
@@ -346,6 +347,19 @@ function sessionCard(session, matches, { auto = false, budget = null } = {}) {
           for (const t of tabs) if (await insertTab(store, session.id, { url: t.url, title: t.title, pinned: t.pinned })) added += 1;
           toast(`Added ${plural(added, 'tab')}.`);
         }),
+    });
+    items.push({
+      label: "Replace with this window's tabs",
+      onclick: async () => {
+        const win = await chrome.windows.getCurrent();
+        const captured = await captureWindows(chrome, { scope: 'window', windowId: win.id });
+        const res = await act(() => replaceWithCaptured(store, session.id, captured));
+        if (!res) {
+          toast('There are no other savable tabs in this window to replace it with.');
+          return;
+        }
+        toast(`Replaced with ${plural(res.session.tabCount, 'tab')} from this window.`, { actionLabel: 'Undo', onAction: () => act(() => revertReplace(store, session.id, res.previous)) });
+      },
     });
     items.push({
       label: 'Remove duplicate tabs',
