@@ -9,6 +9,7 @@ import { h, getStore, favicon, relativeTime, formatDateTime, formatBytes, plural
 
 const DRAG_TYPE = 'application/x-tabanchor';
 const MAX_ROWS = 200; // tab rows shown per session before "Show all"
+const SEARCH_ROW_BUDGET = 300; // tab rows drawn across all sessions while searching
 const VIEWS = ['sessions', 'autosaves', 'trash', 'backups', 'settings'];
 const REASONS = {
   scheduled: 'Scheduled backup',
@@ -52,7 +53,7 @@ async function load() {
     backupError: await store.getMeta('backupError'),
     lastError: await store.getMeta('lastError'),
   };
-  state.saved = new Set(all.filter((s) => s.deletedAt == null).flatMap((s) => s.windows.flatMap((w) => w.tabs.map((t) => t.url))));
+  state.saved = new Set(all.filter((s) => s.deletedAt == null && s.source !== 'auto').flatMap((s) => s.windows.flatMap((w) => w.tabs.map((t) => t.url))));
   applyTheme(state.settings.theme);
 }
 
@@ -144,9 +145,6 @@ function menu(label, items, ariaLabel) {
     );
   }
   details.append(h('summary', { 'aria-label': ariaLabel ?? label }, label), list);
-  document.addEventListener('click', (e) => {
-    if (details.open && !details.contains(e.target)) details.open = false;
-  });
   return details;
 }
 
@@ -276,11 +274,11 @@ function tabRow(session, tab, nextId, inGroup, query, editable) {
   return row;
 }
 
-function tabsBody(session, matches, query, editable) {
+function tabsBody(session, matches, query, editable, budget) {
   const body = h('div', { class: 'tabs' });
   const matchIds = matches ? new Set(matches.map((m) => m.tab.id)) : null;
   const groups = new Map(session.groups.map((g) => [g.id, g]));
-  const limit = state.showAll.has(session.id) || matches ? Infinity : MAX_ROWS;
+  const limit = state.showAll.has(session.id) ? Infinity : Math.min(MAX_ROWS, budget ? Math.max(0, budget.left) : MAX_ROWS);
   let shown = 0;
   let hidden = 0;
   session.windows.forEach((w, wi) => {
@@ -302,8 +300,9 @@ function tabsBody(session, matches, query, editable) {
       shown += 1;
     });
   });
+  if (budget && !state.showAll.has(session.id)) budget.left -= shown;
   if (hidden) {
-    body.append(h('button', { class: 'more', onclick: () => { state.showAll.add(session.id); render(); } }, `Show ${plural(hidden, 'more tab')}`));
+    body.append(h('button', { class: 'more', onclick: () => { state.showAll.add(session.id); body.closest('.card')?.dispatchEvent(new CustomEvent('rerender')); } }, `Show ${plural(hidden, 'more tab')}`));
   }
   return body;
 }
@@ -318,7 +317,7 @@ function exportMenuItems(sessions, baseName) {
   ];
 }
 
-function sessionCard(session, matches, { auto = false } = {}) {
+function sessionCard(session, matches, { auto = false, budget = null } = {}) {
   const query = state.query.trim();
   const open = Boolean(query) || state.expanded.has(session.id);
   const editable = !auto;
@@ -373,14 +372,15 @@ function sessionCard(session, matches, { auto = false } = {}) {
         onclick: () => {
           if (state.expanded.has(session.id)) state.expanded.delete(session.id);
           else state.expanded.add(session.id);
-          render();
+          card.dispatchEvent(new CustomEvent('rerender')); // redraw this card only, not the whole list
         },
       }),
       h('div', { class: 'card-title' }, nameBtn, h('div', { class: 'meta' }, meta.join(' · '))),
       h('div', { class: 'card-actions' }, h('button', { class: 'primary', 'aria-label': `Restore ${session.name}`, onclick: () => restore(session) }, 'Restore'), menu('⋯', items, `More actions for ${session.name}`)),
     ),
   );
-  if (open) card.append(tabsBody(session, matches, query, editable));
+  if (open) card.append(tabsBody(session, matches, query, editable, budget));
+  card.addEventListener('rerender', () => card.replaceWith(sessionCard(session, matches, { auto })));
 
   if (editable) {
     card.addEventListener('dragover', (e) => {
@@ -420,7 +420,8 @@ function listView(sessions, { auto = false, title, emptyTitle, emptyText }) {
   if (!results.length) {
     return [head, h('div', { class: 'empty-state' }, h('h3', {}, 'Nothing matches'), h('p', {}, `No saved tab matches “${query}”.`))];
   }
-  return [head, h('div', { class: 'cards' }, results.map(({ session, matches }) => sessionCard(session, matches, { auto })))];
+  const budget = query ? { left: SEARCH_ROW_BUDGET } : null;
+  return [head, h('div', { class: 'cards' }, results.map(({ session, matches }) => sessionCard(session, matches, { auto, budget })))];
 }
 
 function trashView() {
@@ -651,8 +652,12 @@ async function init() {
   $('sort').value = state.sort;
   for (const btn of document.querySelectorAll('.nav-item')) btn.addEventListener('click', () => { setView(btn.dataset.view); refresh().catch(() => {}); });
   window.addEventListener('hashchange', () => setView(location.hash.slice(1)));
-  $('search').addEventListener('input', (e) => { state.query = e.target.value; render(); });
-  $('search').addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.target.value = ''; state.query = ''; render(); } });
+  let searchTimer;
+  $('search').addEventListener('input', (e) => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => { state.query = e.target.value; render(); }, 150);
+  });
+  $('search').addEventListener('keydown', (e) => { if (e.key === 'Escape') { clearTimeout(searchTimer); e.target.value = ''; state.query = ''; render(); } });
   $('sort').addEventListener('change', (e) => { state.sort = e.target.value; savePrefs(); render(); });
   $('save-window').addEventListener('click', () => act(async () => {
     const win = await chrome.windows.getCurrent();
@@ -668,6 +673,10 @@ async function init() {
   $('import').addEventListener('click', () => $('file').click());
   $('file').addEventListener('change', async (e) => { const files = [...e.target.files]; e.target.value = ''; if (files.length) await importFiles(files); });
   $('toggle-open').addEventListener('click', async () => { state.panel = !state.panel; savePrefs(); await loadOpenTabs(); render(); });
+  // One delegated listener closes any open menu when the click lands outside it.
+  document.addEventListener('click', (e) => {
+    for (const d of document.querySelectorAll('details.menu[open]')) if (!d.contains(e.target)) d.open = false;
+  });
   document.addEventListener('keydown', (e) => {
     if (e.key === '/' && !['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) {
       e.preventDefault();
