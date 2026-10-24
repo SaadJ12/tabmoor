@@ -37,7 +37,7 @@ try {
     await page.goto(`chrome-extension://${ext.extensionId}/pages/manager.html#sessions`);
     await page.reload();
     await page.waitForSelector('.card');
-    await page.setViewportSize({ width: 1200, height: 800 });
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.screenshot({ path: join(out, `tabmoor-sessions-${scheme}.png`) });
     await page.click('.card:first-of-type details.menu summary');
     await page.click('text=Tags, colour and note…');
@@ -46,7 +46,7 @@ try {
     await page.goto(`chrome-extension://${ext.extensionId}/pages/manager.html#autosaves`);
     await page.reload();
     await page.waitForSelector('.day-head');
-    await page.screenshot({ path: join(out, `tabmoor-timeline-${scheme}.png`), fullPage: true });
+    await page.screenshot({ path: join(out, `tabmoor-timeline-${scheme}.png`) });
     if (scheme === 'light') {
       await page.evaluate(async () => {
         const { openStore } = await import('/lib/storage.js');
@@ -57,7 +57,7 @@ try {
         trip.workspace = true; q4.workspace = true;
         await store.putSessions([trip, q4]);
         await store.setMeta('activeWorkspace', { id: q4.id, windowIds: [] });
-        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('review', { create: true });
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Tabmoor sync', { create: true });
         await store.setMeta('syncFolder', dir);
         await store.setMeta('deviceName', 'Home laptop');
         await store.setMeta('syncStatus', { at: Date.now() - 120000, ok: true, problems: [], devices: [{ name: 'Office PC', writtenAt: Date.now() }] });
