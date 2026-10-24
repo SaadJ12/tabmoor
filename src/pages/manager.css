@@ -469,3 +469,48 @@ details.menu[open] > summary {
     height: auto;
   }
 }
+
+/* ---- tags, colour and note ---- */
+.card.colored { border-left: 4px solid var(--card-color, var(--border)); }
+[data-color='grey'] { --card-color: #94a3b8; }
+[data-color='blue'] { --card-color: #3b82f6; }
+[data-color='red'] { --card-color: #ef4444; }
+[data-color='yellow'] { --card-color: #eab308; }
+[data-color='green'] { --card-color: #22c55e; }
+[data-color='pink'] { --card-color: #ec4899; }
+[data-color='purple'] { --card-color: #a855f7; }
+[data-color='cyan'] { --card-color: #06b6d4; }
+[data-color='orange'] { --card-color: #f97316; }
+
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.tag-bar { margin: 0 0 12px; }
+.chip {
+  font-size: 12px; line-height: 1.6; padding: 0 9px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--surface-2); color: var(--fg); cursor: pointer;
+}
+.chip:hover { border-color: var(--accent); }
+.chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.card-title .note {
+  margin-top: 6px; font-size: 13px; color: var(--muted); white-space: pre-wrap;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+
+.details-editor {
+  display: grid; gap: 12px; padding: 12px 16px 14px;
+  border-top: 1px solid var(--border); background: var(--surface-2);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+.details-editor label, .details-editor > div { display: grid; gap: 4px; }
+.details-editor label > span, .details-editor .label { font-size: 12px; color: var(--muted); }
+.details-editor input, .details-editor textarea {
+  font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--fg); resize: vertical;
+}
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch {
+  width: 24px; height: 24px; padding: 0; border-radius: 50%;
+  border: 2px solid transparent; background: var(--card-color, transparent); cursor: pointer;
+}
+.swatch.none { border: 1px dashed var(--muted); color: var(--muted); font-size: 12px; line-height: 1; }
+.swatch.on { outline: 2px solid var(--fg); outline-offset: 2px; }
+.details-editor .editor-actions { display: flex; gap: 8px; justify-content: flex-end; }

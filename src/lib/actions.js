@@ -1,7 +1,7 @@
 // User-level edits to saved sessions. Each destructive action takes a throttled safety
 // snapshot first. Cross-session moves add to the destination before removing from the source,
 // so a failure part-way can leave a duplicate but never a lost tab.
-import { makeTab, isSavableUrl } from './model.js';
+import { makeTab, isSavableUrl, cleanTags, cleanColor, cleanNote } from './model.js';
 import { snapshotBeforeChange } from './backup.js';
 
 function locate(session, tabId) {
@@ -17,6 +17,15 @@ export async function renameSession(store, id, name, now = Date.now()) {
   if (!clean) return null;
   return store.updateSession(id, (s) => {
     s.name = clean;
+  }, now);
+}
+
+// Tags, colour and note. Only the fields given are changed.
+export function updateDetails(store, id, { tags, color, note } = {}, now = Date.now()) {
+  return store.updateSession(id, (s) => {
+    if (tags !== undefined) s.tags = cleanTags(tags);
+    if (color !== undefined) s.color = cleanColor(color);
+    if (note !== undefined) s.note = cleanNote(note);
   }, now);
 }
 

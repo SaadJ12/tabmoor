@@ -11,14 +11,14 @@ export function tokenize(query) {
   return normalizeText(query).split(/\s+/).filter(Boolean);
 }
 
-// A tab matches when every search word appears somewhere in its title, address or session name.
-// Returns sessions that have at least one matching tab, each with the matching tabs.
+// A tab matches when every search word appears somewhere in its title, address, or its session's
+// name, tags or note. Returns sessions that have at least one matching tab, each with the matching tabs.
 export function searchSessions(sessions, query) {
   const tokens = tokenize(query);
   if (!tokens.length) return sessions.map((session) => ({ session, matches: null }));
   const out = [];
   for (const session of sessions) {
-    const name = normalizeText(session.name);
+    const name = normalizeText(`${session.name} ${(session.tags ?? []).join(' ')} ${session.note ?? ''}`);
     const matches = [];
     session.windows.forEach((w, windowIndex) => {
       w.tabs.forEach((tab, tabIndex) => {
@@ -70,4 +70,24 @@ export function highlightParts(text, query) {
     else parts.push({ text: source[i], hit: marks[i] });
   }
   return parts;
+}
+
+// Every tag in use, most used first, then alphabetical.
+export function allTags(sessions) {
+  const counts = new Map();
+  for (const s of sessions) {
+    for (const t of s.tags ?? []) {
+      const key = t.toLowerCase();
+      const entry = counts.get(key) ?? { tag: t, count: 0 };
+      entry.count += 1;
+      counts.set(key, entry);
+    }
+  }
+  return [...counts.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag)).map((e) => e.tag);
+}
+
+export function filterByTag(sessions, tag) {
+  if (!tag) return sessions;
+  const key = tag.toLowerCase();
+  return sessions.filter((s) => (s.tags ?? []).some((t) => t.toLowerCase() === key));
 }

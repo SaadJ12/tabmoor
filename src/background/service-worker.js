@@ -39,6 +39,13 @@ async function recordError(where, err) {
 
 chrome.runtime.onInstalled.addListener((details) => {
   scheduleAlarms().catch((err) => recordError('install', err));
+  // Early access: everyone who installs before the early-access end date keeps the new features
+  // free for good. Record when this browser first installed Tabmoor (kept on this device only).
+  getStore()
+    .then(async (store) => {
+      if ((await store.getMeta('installedAt')) == null) await store.setMeta('installedAt', Date.now());
+    })
+    .catch((err) => recordError('install-date', err));
   // An extension update closes unloaded placeholder tabs (they are extension pages). Reopen them.
   if (details.reason === 'update') {
     getStore()

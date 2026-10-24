@@ -1,6 +1,7 @@
 // Data model for sessions, plus pure helpers. Nothing here touches browser APIs.
 //
-// Session = { id, name, source, createdAt, updatedAt, lastOpenedAt, deletedAt, tabCount, windows, groups }
+// Session = { id, name, source, createdAt, updatedAt, lastOpenedAt, deletedAt, tabCount, windows, groups,
+//             tags, color, note, workspace }
 //   windows = [{ tabs: [Tab] }]
 //   Tab     = { id, url, title, pinned, active, groupId }
 //   groups  = [{ id, title, color, collapsed }]
@@ -10,6 +11,34 @@ export const SCHEMA_VERSION = 1;
 export const GROUP_COLORS = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'];
 
 export const SOURCES = ['manual', 'auto', 'import'];
+
+export const MAX_TAGS = 10;
+export const MAX_TAG_LENGTH = 30;
+export const MAX_NOTE_LENGTH = 2000;
+
+// Tags: trimmed, single-spaced, no duplicates (ignoring case), at most MAX_TAGS.
+export function cleanTags(raw) {
+  const out = [];
+  const seen = new Set();
+  for (const t of Array.isArray(raw) ? raw : []) {
+    if (typeof t !== 'string') continue;
+    const tag = t.replace(/\s+/g, ' ').trim().slice(0, MAX_TAG_LENGTH);
+    const key = tag.toLowerCase();
+    if (!tag || seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+    if (out.length >= MAX_TAGS) break;
+  }
+  return out;
+}
+
+export function cleanColor(raw) {
+  return GROUP_COLORS.includes(raw) ? raw : null;
+}
+
+export function cleanNote(raw) {
+  return typeof raw === 'string' ? raw.slice(0, MAX_NOTE_LENGTH) : '';
+}
 
 export function newId() {
   return globalThis.crypto.randomUUID();
@@ -68,7 +97,7 @@ export function defaultSessionName(now = Date.now(), locale = undefined) {
   return `${date}, ${time}`;
 }
 
-export function makeSession({ name, windows, groups = [], source = 'manual', now = Date.now() }) {
+export function makeSession({ name, windows, groups = [], source = 'manual', now = Date.now(), workspace = false }) {
   const cleanWindows = windows.map((w) => ({ tabs: w.tabs.map((t) => ({ ...t })) })).filter((w) => w.tabs.length > 0);
   return {
     id: newId(),
@@ -81,6 +110,10 @@ export function makeSession({ name, windows, groups = [], source = 'manual', now
     tabCount: countTabs(cleanWindows),
     windows: cleanWindows,
     groups: groups.map((g) => ({ ...g })),
+    tags: [],
+    color: null,
+    note: '',
+    workspace: Boolean(workspace),
   };
 }
 
@@ -131,6 +164,10 @@ export function normalizeSession(raw, { now = Date.now(), source, allowEmpty = f
     tabCount: countTabs(windows),
     windows,
     groups,
+    tags: cleanTags(raw.tags),
+    color: cleanColor(raw.color),
+    note: cleanNote(raw.note),
+    workspace: raw.workspace === true,
   };
 }
 

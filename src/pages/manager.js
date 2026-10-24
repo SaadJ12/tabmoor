@@ -1,11 +1,11 @@
 import { saveOpenTabs } from '../lib/capture.js';
-import { searchSessions, sortSessions, highlightParts } from '../lib/search.js';
+import { searchSessions, sortSessions, highlightParts, allTags, filterByTag } from '../lib/search.js';
 import { exportJson, exportText, exportMarkdown, exportBookmarksHtml, parseImport } from '../lib/io.js';
 import { createSnapshot, readSnapshotPayload, restoreSnapshot, verifySnapshot, snapshotBeforeChange, pruneSnapshots } from '../lib/backup.js';
-import { renameSession, deleteSession, removeTab, undoRemoveTab, insertTab, moveTab, dedupeSession, keepAutosave, replaceWithCaptured, revertReplace } from '../lib/actions.js';
+import { updateDetails, renameSession, deleteSession, removeTab, undoRemoveTab, insertTab, moveTab, dedupeSession, keepAutosave, replaceWithCaptured, revertReplace } from '../lib/actions.js';
 import { captureWindows } from '../lib/capture.js';
 import { notifyChanged, onChanged } from '../lib/channel.js';
-import { isSavableUrl } from '../lib/model.js';
+import { isSavableUrl, GROUP_COLORS, MAX_TAGS } from '../lib/model.js';
 import { h, getStore, favicon, relativeTime, formatDateTime, formatBytes, plural, toast, downloadText, applyTheme } from './common.js';
 
 const DRAG_TYPE = 'application/x-tabmoor';
@@ -28,6 +28,8 @@ const state = {
   settings: {},
   meta: {},
   query: '',
+  tag: '',
+  editing: null, // id of the session whose tags/colour/note editor is open
   sort: 'newest',
   expanded: new Set(),
   showAll: new Set(),
@@ -318,11 +320,48 @@ function exportMenuItems(sessions, baseName) {
   ];
 }
 
+const COLOR_NAMES = { grey: 'Grey', blue: 'Blue', red: 'Red', yellow: 'Yellow', green: 'Green', pink: 'Pink', purple: 'Purple', cyan: 'Cyan', orange: 'Orange' };
+
+function tagChip(tag) {
+  const active = state.tag.toLowerCase() === tag.toLowerCase();
+  return h('button', { class: `chip${active ? ' active' : ''}`, title: active ? 'Show all sessions' : `Show only sessions tagged “${tag}”`, onclick: () => { state.tag = active ? '' : tag; render(); } }, tag);
+}
+
+function detailsEditor(session) {
+  const tags = h('input', { type: 'text', value: (session.tags ?? []).join(', '), placeholder: 'work, reading, travel', 'aria-label': 'Tags, separated by commas', maxlength: 400 });
+  let color = session.color ?? null;
+  const swatches = h('div', { class: 'swatches', role: 'radiogroup', 'aria-label': 'Colour' });
+  const drawSwatches = () => {
+    swatches.replaceChildren(
+      h('button', { class: `swatch none${color == null ? ' on' : ''}`, role: 'radio', 'aria-checked': String(color == null), title: 'No colour', onclick: () => { color = null; drawSwatches(); } }, '∅'),
+      ...GROUP_COLORS.map((c) => h('button', { class: `swatch${color === c ? ' on' : ''}`, role: 'radio', 'aria-checked': String(color === c), title: COLOR_NAMES[c], 'aria-label': COLOR_NAMES[c], dataset: { color: c }, onclick: () => { color = c; drawSwatches(); } })),
+    );
+  };
+  drawSwatches();
+  const note = h('textarea', { rows: 3, placeholder: 'A note for yourself: what this is for, what to do next…', 'aria-label': 'Note', maxlength: 2000 }, session.note ?? '');
+  const close = () => { state.editing = null; render(); };
+  const save = () => act(async () => {
+    await updateDetails(store, session.id, { tags: tags.value.split(','), color, note: note.value });
+    state.editing = null;
+  });
+  const editor = h(
+    'div',
+    { class: 'details-editor' },
+    h('label', {}, h('span', {}, `Tags (up to ${MAX_TAGS}, separated by commas)`), tags),
+    h('div', {}, h('span', { class: 'label' }, 'Colour'), swatches),
+    h('label', {}, h('span', {}, 'Note'), note),
+    h('div', { class: 'editor-actions' }, h('button', { onclick: close }, 'Cancel'), h('button', { class: 'primary', onclick: save }, 'Save')),
+  );
+  editor.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+  queueMicrotask(() => tags.focus());
+  return editor;
+}
+
 function sessionCard(session, matches, { auto = false, budget = null } = {}) {
   const query = state.query.trim();
   const open = Boolean(query) || state.expanded.has(session.id);
   const editable = !auto;
-  const card = h('section', { class: 'card', dataset: { sessionId: session.id } });
+  const card = h('section', { class: `card${session.color ? ' colored' : ''}`, dataset: { sessionId: session.id, color: session.color ?? '' } });
 
   const nameBtn = h('button', { class: 'name', title: editable ? 'Click to rename' : session.name, onclick: () => editable && startRename(session, nameBtn) }, mark(session.name, query));
   const meta = [plural(session.tabCount, 'tab'), `saved ${relativeTime(session.createdAt)}`];
@@ -337,6 +376,7 @@ function sessionCard(session, matches, { auto = false, budget = null } = {}) {
   ];
   if (auto) items.push({ label: 'Keep as a session', onclick: () => act(() => keepAutosave(store, session.id)) });
   else {
+    items.push({ label: 'Tags, colour and note…', onclick: () => { state.editing = session.id; render(); } });
     items.push({
       label: 'Add tabs from this window',
       onclick: () =>
@@ -389,10 +429,18 @@ function sessionCard(session, matches, { auto = false, budget = null } = {}) {
           card.dispatchEvent(new CustomEvent('rerender')); // redraw this card only, not the whole list
         },
       }),
-      h('div', { class: 'card-title' }, nameBtn, h('div', { class: 'meta' }, meta.join(' · '))),
+      h(
+        'div',
+        { class: 'card-title' },
+        nameBtn,
+        h('div', { class: 'meta' }, meta.join(' · ')),
+        session.tags?.length ? h('div', { class: 'chips' }, session.tags.map(tagChip)) : null,
+        session.note ? h('div', { class: 'note', title: session.note }, mark(session.note, query)) : null,
+      ),
       h('div', { class: 'card-actions' }, h('button', { class: 'primary', 'aria-label': `Restore ${session.name}`, onclick: () => restore(session) }, 'Restore'), menu('⋯', items, `More actions for ${session.name}`)),
     ),
   );
+  if (state.editing === session.id) card.append(detailsEditor(session));
   if (open) card.append(tabsBody(session, matches, query, editable, budget));
   card.addEventListener('rerender', () => card.replaceWith(sessionCard(session, matches, { auto })));
 
@@ -420,7 +468,11 @@ function sessionCard(session, matches, { auto = false, budget = null } = {}) {
 
 function listView(sessions, { auto = false, title, emptyTitle, emptyText }) {
   const query = state.query.trim();
-  const results = searchSessions(sortSessions(sessions, state.sort), query);
+  const tags = auto ? [] : allTags(sessions);
+  if (state.tag && !tags.some((t) => t.toLowerCase() === state.tag.toLowerCase())) state.tag = '';
+  const filtered = auto ? sessions : filterByTag(sessions, state.tag);
+  const results = searchSessions(sortSessions(filtered, state.sort), query);
+  const tagBar = tags.length ? h('div', { class: 'chips tag-bar', 'aria-label': 'Filter by tag' }, h('span', { class: 'muted' }, 'Tags:'), tags.map(tagChip)) : null;
   const tabTotal = sessions.reduce((n, s) => n + s.tabCount, 0);
   const head = h(
     'div',
@@ -432,10 +484,11 @@ function listView(sessions, { auto = false, title, emptyTitle, emptyText }) {
     return [head, h('div', { class: 'empty-state' }, h('h3', {}, emptyTitle), h('p', {}, emptyText))];
   }
   if (!results.length) {
-    return [head, h('div', { class: 'empty-state' }, h('h3', {}, 'Nothing matches'), h('p', {}, `No saved tab matches “${query}”.`))];
+    const why = query ? `No saved tab matches “${query}”${state.tag ? ` in sessions tagged “${state.tag}”` : ''}.` : `No session is tagged “${state.tag}”.`;
+    return [head, tagBar, h('div', { class: 'empty-state' }, h('h3', {}, 'Nothing matches'), h('p', {}, why))];
   }
   const budget = query ? { left: SEARCH_ROW_BUDGET } : null;
-  return [head, h('div', { class: 'cards' }, results.map(({ session, matches }) => sessionCard(session, matches, { auto, budget })))];
+  return [head, tagBar, h('div', { class: 'cards' }, results.map(({ session, matches }) => sessionCard(session, matches, { auto, budget })))];
 }
 
 function trashView() {
