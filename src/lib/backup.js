@@ -36,8 +36,18 @@ export function buildPayload(sessions, now = Date.now()) {
 }
 
 // reason: 'scheduled' | 'before-change' | 'before-restore' | 'manual'
+// Auto-saves beyond the newest few are a disposable history (the timeline); leaving them out of
+// backups keeps backups small and stops every new auto-save from forcing a new backup.
+export const AUTOSAVES_IN_BACKUP = 12;
+
+export function backupSet(all) {
+  const autos = all.filter((s) => s.source === 'auto').sort((a, b) => b.createdAt - a.createdAt).slice(0, AUTOSAVES_IN_BACKUP);
+  const keep = new Set(autos.map((s) => s.id));
+  return all.filter((s) => s.source !== 'auto' || keep.has(s.id));
+}
+
 export async function createSnapshot(store, { reason = 'scheduled', now = Date.now(), force = false } = {}) {
-  const sessions = await store.listAllSessions();
+  const sessions = backupSet(await store.listAllSessions());
   const key = stateKey(sessions);
   const existing = await store.listSnapshots();
   if (!force && existing.length && existing[0].stateKey === key) {

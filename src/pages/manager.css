@@ -511,6 +511,17 @@ details.menu[open] > summary {
   width: 24px; height: 24px; padding: 0; border-radius: 50%;
   border: 2px solid transparent; background: var(--card-color, transparent); cursor: pointer;
 }
-.swatch.none { border: 1px dashed var(--muted); color: var(--muted); font-size: 12px; line-height: 1; }
+.swatch.none { background: transparent; border: 1px dashed var(--muted); color: var(--muted); font-size: 12px; line-height: 1; }
 .swatch.on { outline: 2px solid var(--fg); outline-offset: 2px; }
 .details-editor .editor-actions { display: flex; gap: 8px; justify-content: flex-end; }
+
+/* ---- early access and timeline ---- */
+.early {
+  display: inline-block; vertical-align: middle; margin-left: 8px;
+  font-size: 11px; font-weight: 600; letter-spacing: .02em; line-height: 1.7;
+  padding: 0 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+}
+.day-head { margin: 14px 2px 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+.day-head:first-child { margin-top: 0; }
+.timeline-intro { margin: -4px 0 12px; font-size: 13px; }
+.details-editor .editor-title { display: flex; align-items: center; gap: 0; }

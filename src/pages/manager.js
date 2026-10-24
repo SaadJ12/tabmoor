@@ -347,6 +347,7 @@ function detailsEditor(session) {
   const editor = h(
     'div',
     { class: 'details-editor' },
+    h('div', { class: 'editor-title' }, h('strong', {}, 'Tags, colour and note'), earlyBadge()),
     h('label', {}, h('span', {}, `Tags (up to ${MAX_TAGS}, separated by commas)`), tags),
     h('div', {}, h('span', { class: 'label' }, 'Colour'), swatches),
     h('label', {}, h('span', {}, 'Note'), note),
@@ -466,6 +467,36 @@ function sessionCard(session, matches, { auto = false, budget = null } = {}) {
 
 // ---- views -------------------------------------------------------------------
 
+// Features that are free for everyone who installs during early access.
+function earlyBadge() {
+  return h('span', { class: 'early', title: 'Free for everyone who installs Tabmoor during early access, for good.' }, 'Early access');
+}
+
+function dayLabel(ts, now = Date.now()) {
+  const d = new Date(ts);
+  const today = new Date(now);
+  const startOf = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((startOf(today) - startOf(d)) / 86400000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+// Timeline cards are grouped under a heading for each day.
+function withDayHeadings(results, cardFor) {
+  const out = [];
+  let last = null;
+  for (const r of results) {
+    const label = dayLabel(r.session.createdAt);
+    if (label !== last) {
+      out.push(h('h3', { class: 'day-head' }, label));
+      last = label;
+    }
+    out.push(cardFor(r));
+  }
+  return out;
+}
+
 function listView(sessions, { auto = false, title, emptyTitle, emptyText }) {
   const query = state.query.trim();
   const tags = auto ? [] : allTags(sessions);
@@ -477,8 +508,8 @@ function listView(sessions, { auto = false, title, emptyTitle, emptyText }) {
   const head = h(
     'div',
     { class: 'view-head' },
-    h('h2', {}, title),
-    h('div', { class: 'muted' }, `${plural(sessions.length, 'session')} · ${plural(tabTotal, 'tab')}`, sessions.length ? [' · ', menu('Export all', exportMenuItems(sessions, auto ? 'tabmoor-autosaves' : 'tabmoor-sessions'), 'Export all sessions')] : null),
+    h('h2', {}, title, auto ? earlyBadge() : null),
+    h('div', { class: 'muted' }, `${plural(sessions.length, auto ? 'snapshot' : 'session')} · ${plural(tabTotal, 'tab')}`, sessions.length ? [' · ', menu('Export all', exportMenuItems(sessions, auto ? 'tabmoor-autosaves' : 'tabmoor-sessions'), 'Export all sessions')] : null),
   );
   if (!sessions.length) {
     return [head, h('div', { class: 'empty-state' }, h('h3', {}, emptyTitle), h('p', {}, emptyText))];
@@ -488,7 +519,10 @@ function listView(sessions, { auto = false, title, emptyTitle, emptyText }) {
     return [head, tagBar, h('div', { class: 'empty-state' }, h('h3', {}, 'Nothing matches'), h('p', {}, why))];
   }
   const budget = query ? { left: SEARCH_ROW_BUDGET } : null;
-  return [head, tagBar, h('div', { class: 'cards' }, results.map(({ session, matches }) => sessionCard(session, matches, { auto, budget })))];
+  const cardFor = ({ session, matches }) => sessionCard(session, matches, { auto, budget });
+  const intro = auto ? h('p', { class: 'muted timeline-intro' }, 'What you had open, going back 30 days: every recent auto-save, then one per hour for two days, then one per day. Restore any of them, or keep one as a session.') : null;
+  const sorted = auto && state.sort === 'newest';
+  return [head, intro, tagBar, h('div', { class: 'cards' }, sorted ? withDayHeadings(results, cardFor) : results.map(cardFor))];
 }
 
 function trashView() {
@@ -568,7 +602,7 @@ function backupsView() {
 const SETTINGS_SCHEMA = [
   { key: 'autosaveEnabled', type: 'bool', label: 'Auto-save open tabs', desc: 'Keeps a rolling copy of everything that is open, so a crash never costs much.' },
   { key: 'autosaveMinutes', type: 'number', label: 'Auto-save every (minutes)', min: 1, max: 240 },
-  { key: 'autosaveKeep', type: 'number', label: 'Auto-saves to keep', min: 1, max: 100 },
+  { key: 'autosaveKeep', type: 'number', label: 'Recent auto-saves to keep in full', min: 1, max: 100, desc: 'Older ones are thinned out: one per hour for two days, then one per day for 30 days.' },
   { key: 'snapshotHours', type: 'number', label: 'Back up every (hours)', min: 1, max: 168, desc: 'Backups are only made when something changed.' },
   { key: 'trashDays', type: 'number', label: 'Keep deleted sessions for (days)', min: 1, max: 365 },
   { key: 'lazyRestore', type: 'bool', label: 'Restore tabs lazily', desc: 'Tabs open as light placeholders and load when you first view them. Prevents memory spikes with big sessions.' },
@@ -655,14 +689,14 @@ function render() {
   } else if (state.view === 'autosaves') {
     content = listView(state.autosaves, {
       auto: true,
-      title: 'Auto-saves',
-      emptyTitle: 'No auto-saves yet',
+      title: 'Timeline',
+      emptyTitle: 'Nothing in the timeline yet',
       emptyText: state.settings.autosaveEnabled ? 'A copy of your open tabs is saved here every few minutes when something changed.' : 'Auto-save is turned off in Settings.',
     });
   } else if (state.view === 'trash') content = trashView();
   else if (state.view === 'backups') content = backupsView();
   else content = settingsView();
-  viewEl.replaceChildren(...content);
+  viewEl.replaceChildren(...content.filter(Boolean));
   renderOpenPanel();
 }
 
