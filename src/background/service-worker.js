@@ -6,6 +6,7 @@ import { runAutosave, runScheduledBackup } from '../lib/autosave.js';
 import { restoreSession } from '../lib/restore.js';
 import { addPending, dropPendingTab, clearPending, recoverPending } from '../lib/pending.js';
 import { notifyChanged } from '../lib/channel.js';
+import { switchWorkspace } from '../lib/workspaces.js';
 
 const ALARMS = { autosave: 'autosave', backup: 'backup', purge: 'purge' };
 
@@ -163,7 +164,26 @@ async function handleSave(message) {
   return saved ? { id: saved.id, name: saved.name, tabCount: saved.tabCount } : null;
 }
 
+async function handleSwitch(message) {
+  const store = await getStore();
+  const settings = await store.getSettings();
+  const result = await switchWorkspace(store, chrome, message.workspaceId, { lazy: settings.lazyRestore });
+  await addPending(store, result.opened.placeholders);
+  notifyChanged();
+  return { saved: result.saved, closed: result.closed, tabs: result.opened.tabs, failures: result.opened.failures.length, previousId: result.previousId };
+}
+
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'switch-workspace') {
+    handleSwitch(message).then(
+      (result) => sendResponse({ ok: true, result }),
+      (err) => {
+        recordError('workspace', err);
+        sendResponse({ ok: false, error: String(err?.message ?? err) });
+      },
+    );
+    return true;
+  }
   if (message?.type === 'settings-changed') {
     scheduleAlarms().catch((err) => recordError('settings', err));
   } else if (message?.type === 'save-tabs') {

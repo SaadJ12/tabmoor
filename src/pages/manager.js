@@ -5,13 +5,14 @@ import { createSnapshot, readSnapshotPayload, restoreSnapshot, verifySnapshot, s
 import { updateDetails, renameSession, deleteSession, removeTab, undoRemoveTab, insertTab, moveTab, dedupeSession, keepAutosave, replaceWithCaptured, revertReplace } from '../lib/actions.js';
 import { captureWindows } from '../lib/capture.js';
 import { notifyChanged, onChanged } from '../lib/channel.js';
+import { createWorkspace, setWorkspaceFlag, getActiveWorkspace } from '../lib/workspaces.js';
 import { isSavableUrl, GROUP_COLORS, MAX_TAGS } from '../lib/model.js';
 import { h, getStore, favicon, relativeTime, formatDateTime, formatBytes, plural, toast, downloadText, applyTheme } from './common.js';
 
 const DRAG_TYPE = 'application/x-tabmoor';
 const MAX_ROWS = 200; // tab rows shown per session before "Show all"
 const SEARCH_ROW_BUDGET = 300; // tab rows drawn across all sessions while searching
-const VIEWS = ['sessions', 'autosaves', 'trash', 'backups', 'settings'];
+const VIEWS = ['sessions', 'workspaces', 'autosaves', 'trash', 'backups', 'settings'];
 const REASONS = {
   scheduled: 'Scheduled backup',
   'before-change': 'Before a change',
@@ -22,6 +23,8 @@ const REASONS = {
 const state = {
   view: 'sessions',
   sessions: [],
+  workspaces: [],
+  activeWorkspace: null,
   autosaves: [],
   trash: [],
   snapshots: [],
@@ -46,7 +49,9 @@ const viewEl = $('view');
 
 async function load() {
   const all = await store.listAllSessions();
-  state.sessions = all.filter((s) => s.deletedAt == null && s.source !== 'auto');
+  state.sessions = all.filter((s) => s.deletedAt == null && s.source !== 'auto' && !s.workspace);
+  state.workspaces = all.filter((s) => s.deletedAt == null && s.source !== 'auto' && s.workspace);
+  state.activeWorkspace = await getActiveWorkspace(store);
   state.autosaves = all.filter((s) => s.deletedAt == null && s.source === 'auto');
   state.trash = all.filter((s) => s.deletedAt != null);
   state.snapshots = await store.listSnapshots();
@@ -167,6 +172,23 @@ async function restore(session, options = {}) {
     toast(`Restore failed: ${err.message}`, { timeout: 9000 });
   }
   await refresh();
+}
+
+async function switchTo(workspace) {
+  const dismiss = toast(`Switching to “${workspace.name}”…`, { timeout: 0 });
+  try {
+    const response = await chrome.runtime.sendMessage({ type: 'switch-workspace', workspaceId: workspace.id });
+    if (!response?.ok) throw new Error(response?.error ?? 'No response from the background worker');
+    const r = response.result;
+    dismiss();
+    const saved = r.saved ? `Saved “${r.saved.name}” (${plural(r.saved.tabCount, 'tab')}) and closed ${plural(r.closed, 'tab')}. ` : '';
+    const opts = r.previousId ? { actionLabel: 'Switch back', onAction: () => switchTo({ id: r.previousId, name: r.saved.name }), timeout: 10000 } : { timeout: 8000 };
+    toast(`${saved}Opened “${workspace.name}”.${r.failures ? ` ${plural(r.failures, 'tab')} could not be opened.` : ''}`, opts);
+  } catch (err) {
+    dismiss();
+    toast(`Switch failed: ${err.message}`, { timeout: 10000 });
+  }
+  await refresh().catch(() => {});
 }
 
 // ---- drag and drop -----------------------------------------------------------
@@ -359,6 +381,8 @@ function detailsEditor(session) {
 }
 
 function sessionCard(session, matches, { auto = false, budget = null } = {}) {
+  const ws = Boolean(session.workspace);
+  const isActive = ws && state.activeWorkspace?.id === session.id;
   const query = state.query.trim();
   const open = Boolean(query) || state.expanded.has(session.id);
   const editable = !auto;
@@ -367,7 +391,7 @@ function sessionCard(session, matches, { auto = false, budget = null } = {}) {
   const nameBtn = h('button', { class: 'name', title: editable ? 'Click to rename' : session.name, onclick: () => editable && startRename(session, nameBtn) }, mark(session.name, query));
   const meta = [plural(session.tabCount, 'tab'), `saved ${relativeTime(session.createdAt)}`];
   if (session.windows.length > 1) meta.splice(1, 0, plural(session.windows.length, 'window'));
-  if (session.lastOpenedAt) meta.push(`opened ${relativeTime(session.lastOpenedAt)}`);
+  if (session.lastOpenedAt) meta.push(`${ws ? 'last used' : 'opened'} ${relativeTime(session.lastOpenedAt)}`);
   if (matches) meta.unshift(`${plural(matches.length, 'match', 'matches')}`);
 
   const items = [
@@ -378,6 +402,9 @@ function sessionCard(session, matches, { auto = false, budget = null } = {}) {
   if (auto) items.push({ label: 'Keep as a session', onclick: () => act(() => keepAutosave(store, session.id)) });
   else {
     items.push({ label: 'Tags, colour and note…', onclick: () => { state.editing = session.id; render(); } });
+    items.push(ws
+      ? { label: 'Turn back into a session', onclick: () => act(async () => { await setWorkspaceFlag(store, session.id, false); toast('It is a normal session again, under Sessions.'); }) }
+      : { label: 'Make this a workspace', onclick: () => act(async () => { await setWorkspaceFlag(store, session.id, true); toast('Moved to Workspaces. Use “Switch” there to work in it.'); }) });
     items.push({
       label: 'Add tabs from this window',
       onclick: () =>
@@ -438,7 +465,15 @@ function sessionCard(session, matches, { auto = false, budget = null } = {}) {
         session.tags?.length ? h('div', { class: 'chips' }, session.tags.map(tagChip)) : null,
         session.note ? h('div', { class: 'note', title: session.note }, mark(session.note, query)) : null,
       ),
-      h('div', { class: 'card-actions' }, h('button', { class: 'primary', 'aria-label': `Restore ${session.name}`, onclick: () => restore(session) }, 'Restore'), menu('⋯', items, `More actions for ${session.name}`)),
+      h(
+        'div',
+        { class: 'card-actions' },
+        isActive ? h('span', { class: 'active-badge', title: 'This is the workspace you are in' }, 'Active') : null,
+        ws
+          ? h('button', { class: 'primary', disabled: isActive ? true : null, 'aria-label': `Switch to ${session.name}`, onclick: () => switchTo(session) }, 'Switch')
+          : h('button', { class: 'primary', 'aria-label': `Restore ${session.name}`, onclick: () => restore(session) }, 'Restore'),
+        menu('⋯', items, `More actions for ${session.name}`),
+      ),
     ),
   );
   if (state.editing === session.id) card.append(detailsEditor(session));
@@ -523,6 +558,30 @@ function listView(sessions, { auto = false, title, emptyTitle, emptyText }) {
   const intro = auto ? h('p', { class: 'muted timeline-intro' }, 'What you had open, going back 30 days: every recent auto-save, then one per hour for two days, then one per day. Restore any of them, or keep one as a session.') : null;
   const sorted = auto && state.sort === 'newest';
   return [head, intro, tagBar, h('div', { class: 'cards' }, sorted ? withDayHeadings(results, cardFor) : results.map(cardFor))];
+}
+
+function workspacesView() {
+  const newWs = (scope) => async () => {
+    const name = prompt('Name this workspace', scope === 'all' ? 'Everything' : 'Work');
+    if (name === null) return;
+    await act(async () => {
+      const win = await chrome.windows.getCurrent();
+      const ws = await createWorkspace(store, chrome, { scope, windowId: win.id, name: name.trim() || 'Workspace' });
+      toast(ws ? `Workspace “${ws.name}” saved with ${plural(ws.tabCount, 'tab')}. It is now your active workspace.` : 'There were no savable tabs to put in a workspace.');
+    });
+  };
+  const head = h(
+    'div',
+    { class: 'view-head' },
+    h('h2', {}, 'Workspaces', earlyBadge()),
+    h('div', {}, h('button', { class: 'primary', onclick: newWs('window') }, 'New from this window'), h('button', { onclick: newWs('all') }, 'New from all windows')),
+  );
+  const intro = h('p', { class: 'muted timeline-intro' }, 'A workspace is a set of windows you switch between, such as Work and Personal. Switching saves the windows of the workspace you are in, opens the other one, and then closes the old tabs. Pinned tabs stay open in every workspace.');
+  if (!state.workspaces.length) {
+    return [head, intro, h('div', { class: 'empty-state' }, h('h3', {}, 'No workspaces yet'), h('p', {}, 'Open the tabs for one area of your life, then choose “New from this window”. You can also turn any session into a workspace from its ⋯ menu.'))];
+  }
+  const list = sortSessions(state.workspaces, 'recentlyOpened');
+  return [head, intro, h('div', { class: 'cards' }, list.map((s) => sessionCard(s, null)))];
 }
 
 function trashView() {
@@ -673,6 +732,7 @@ function render() {
   }
   $('count-sessions').textContent = state.sessions.length || '';
   $('count-autosaves').textContent = state.autosaves.length || '';
+  $('count-workspaces').textContent = state.workspaces.length || '';
   $('count-trash').textContent = state.trash.length || '';
   $('count-backups').textContent = state.snapshots.length || '';
   const listing = state.view === 'sessions' || state.view === 'autosaves';
@@ -686,6 +746,8 @@ function render() {
       emptyTitle: 'No saved sessions yet',
       emptyText: 'Use “Save this window” to keep your open tabs. You can also import from OneTab, a bookmarks file or a list of links.',
     });
+  } else if (state.view === 'workspaces') {
+    content = workspacesView();
   } else if (state.view === 'autosaves') {
     content = listView(state.autosaves, {
       auto: true,

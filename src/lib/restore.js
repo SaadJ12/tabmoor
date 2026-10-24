@@ -32,7 +32,7 @@ export async function restoreSession(
     .map((w) => ({ tabs: w.tabs.filter((t) => !selection || selection.has(t.id)) }))
     .filter((w) => w.tabs.length);
   const total = plan.reduce((n, w) => n + w.tabs.length, 0);
-  const result = { windows: 0, tabs: 0, failures: [], placeholders: [] }; // placeholders: lazy tabs opened
+  const result = { windows: 0, windowIds: [], tabs: 0, failures: [], placeholders: [] }; // placeholders: lazy tabs opened
   let done = 0;
   let sinceBreak = 0;
 
@@ -57,6 +57,7 @@ export async function restoreSession(
         const win = await api.windows.create({ url: first.url, focused: true });
         winId = win.id;
         result.windows += 1;
+        result.windowIds.push(win.id);
         const firstTab = win.tabs?.[0];
         if (firstTab) created.set(first.id, firstTab.id);
         if (first.pinned && firstTab) await api.tabs.update(firstTab.id, { pinned: true });

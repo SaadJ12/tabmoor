@@ -337,3 +337,49 @@ test('Replace with this window swaps a session’s tabs, keeps its name, and can
   await manager.close();
   await page.close();
 });
+
+test('workspaces: switching saves the current one, opens the other, and closes only the saved tabs', async () => {
+  for (const p of nonManagerPages()) await p.close();
+  await openPages(ext.context, server.base, ['work1', 'work2']);
+  const manager = await openManager(ext, 'workspaces');
+  manager.once('dialog', (d) => d.accept('Work'));
+  await manager.click('text=New from this window');
+  await manager.waitForSelector('.card .active-badge');
+  assert.match(await manager.textContent('.card .name'), /Work/);
+
+  // A second workspace, made from a session.
+  await manager.evaluate(async (base) => {
+    const { openStore } = await import('/lib/storage.js');
+    const { makeSession, makeTab } = await import('/lib/model.js');
+    const store = await openStore();
+    await store.putSession(makeSession({ name: 'Personal', workspace: true, windows: [{ tabs: [makeTab({ url: `${base}/home1`, title: 'h1' }), makeTab({ url: `${base}/home2`, title: 'h2' })] }] }));
+  }, server.base);
+  await manager.reload();
+  await manager.waitForSelector('text=Personal');
+  const personalCard = manager.locator('.card', { hasText: 'Personal' });
+  await personalCard.locator('button.primary', { hasText: 'Switch' }).click();
+
+  const real = (u) => (u.includes('/pages/lazy.html') ? new URL(u).searchParams.get('u') : u);
+  const deadline = Date.now() + 15000;
+  let open = [];
+  do {
+    open = nonManagerPages().map((p) => real(p.url()));
+    if (open.includes(`${server.base}/home1`) && !open.includes(`${server.base}/work1`)) break;
+    await new Promise((r) => setTimeout(r, 200));
+  } while (Date.now() < deadline);
+  assert.ok(open.includes(`${server.base}/home1`) && open.includes(`${server.base}/home2`), `Personal opened: ${open}`);
+  assert.ok(!open.includes(`${server.base}/work1`) && !open.includes(`${server.base}/work2`), `Work tabs closed: ${open}`);
+
+  // Work kept its tabs, and Personal is now the active workspace.
+  const state = await manager.evaluate(async () => {
+    const { openStore } = await import('/lib/storage.js');
+    const store = await openStore();
+    const all = await store.listAllSessions();
+    const work = all.find((s) => s.name === 'Work');
+    const personal = all.find((s) => s.name === 'Personal');
+    return { workUrls: work.windows.flatMap((w) => w.tabs.map((t) => t.url)), active: (await store.getMeta('activeWorkspace')).id === personal.id };
+  });
+  assert.deepEqual(state.workUrls, [`${server.base}/work1`, `${server.base}/work2`]);
+  assert.equal(state.active, true);
+  await manager.close();
+});

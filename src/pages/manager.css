@@ -525,3 +525,9 @@ details.menu[open] > summary {
 .day-head:first-child { margin-top: 0; }
 .timeline-intro { margin: -4px 0 12px; font-size: 13px; }
 .details-editor .editor-title { display: flex; align-items: center; gap: 0; }
+
+/* ---- workspaces ---- */
+.active-badge {
+  font-size: 12px; font-weight: 600; color: var(--ok);
+  border: 1px solid currentColor; border-radius: 999px; padding: 1px 9px; margin-right: 4px;
+}
