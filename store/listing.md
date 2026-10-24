@@ -93,7 +93,6 @@ Regenerate 1-5 with `npm run build && node scripts/screenshots.mjs`, and 6-8 wit
 - Everything is free. The four features marked "early access" (workspaces, folder sync, timeline, tags/colours/notes) are free for everyone who installs during early access, permanently: Tabmoor records the install date on the user's device.
 - Planned for later (not built): after early access ends, those four become a Pro upgrade for new users only, about $7.99 one-time. Set the early-access end date (90 days after the store launch) before building that version.
 - A reinstall resets the locally stored install date; early users who reinstall could lose the grandfathering. Mention "reinstalling resets early-access status" only if you add a key-based way to restore it.
-- Optional "Buy me a coffee" link in Settings: build with `node scripts/build.mjs --coffee-url https://buymeacoffee.com/YOU`.
 
 ## Note on sync (fill in after your test step 20)
 If sync keeps running after a browser restart, say "syncs automatically every few minutes". If it pauses, say "after the browser restarts, click Resume sync once". Both behaviours are built in.

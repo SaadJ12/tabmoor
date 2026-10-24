@@ -66,7 +66,7 @@ Deliberately left for after launch, to be driven by real reviews: Session Buddy 
 
 Planned Pro step (not built): after early access ends (90 days after the store launch), workspaces, sync, the timeline and tags become a one-time Pro upgrade (about $7.99) for new installs only. Notes for building it:
 - Early users are recognised by the install date stored on each computer. A person who adds a second computer after day 90 would lose the features there, so the gate should use the earliest install date among that user's synced computers (share it in the sync file).
-- Chrome has no built-in payments: reuse Saykey's offline key system (keys sold on itch.io).
+- Chrome has no built-in payments: reuse Saykey's offline key system, sold through Paddle (Stripe, PayPal and itch.io sales are not available from Pakistan).
 - Not measured: manager speed with a full timeline (about 90 auto-saves of 100 tabs each).
 
 ## Licence

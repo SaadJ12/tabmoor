@@ -6,7 +6,7 @@ Do these steps yourself. Nothing has been published or submitted for you.
 - [ ] The name is "Tabmoor". Search both stores for it once more right before uploading (new listings may have appeared).
 - [ ] Pick the licence you want and replace `LICENSE` (it is "all rights reserved" for now).
 - [ ] Host `store/privacy-policy.md` at a public address (for example GitHub Pages or a simple page on your website) and add your support email to it. Both stores ask for the address.
-- [ ] Run `npm install`, then `node scripts/build.mjs` (add `--coffee-url https://buymeacoffee.com/YOU` if you made a Buy Me a Coffee page), then `node scripts/package.mjs`, which writes `release/tabmoor-<version>.zip`.
+- [ ] Run `npm install`, then `node scripts/build.mjs`, then `node scripts/package.mjs`, which writes `release/tabmoor-<version>.zip`.
 - [ ] Write down the launch date: early access (free workspaces, sync, timeline and tags for good) covers installs in the first 90 days.
 - [ ] Do the manual tests in `store/TESTING.md` in your own Chrome and Edge, including the sync steps 19-25 (restart the browser for step 20).
 

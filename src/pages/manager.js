@@ -6,7 +6,6 @@ import { updateDetails, renameSession, deleteSession, removeTab, undoRemoveTab, 
 import { captureWindows } from '../lib/capture.js';
 import { notifyChanged, onChanged } from '../lib/channel.js';
 import { createWorkspace, setWorkspaceFlag, getActiveWorkspace } from '../lib/workspaces.js';
-import { LINKS } from '../lib/links.js';
 import { isSavableUrl, GROUP_COLORS, MAX_TAGS } from '../lib/model.js';
 import { h, getStore, favicon, relativeTime, formatDateTime, formatBytes, plural, toast, downloadText, applyTheme } from './common.js';
 
@@ -768,9 +767,6 @@ function settingsView() {
     panel.append(h('div', { class: 'setting' }, h('label', { for: id }, h('div', {}, def.label), def.desc ? h('div', { class: 'desc' }, def.desc) : null), input));
   }
   const extras = h('div', { class: 'panel' }, h('h3', {}, 'More'));
-  if (LINKS.coffee) {
-    extras.append(h('div', { class: 'setting' }, h('div', {}, h('div', {}, 'Support Tabmoor'), h('div', { class: 'desc' }, 'Tabmoor is made by one person. If it saves you time, you can buy me a coffee.')), h('a', { class: 'button-link', href: LINKS.coffee, target: '_blank', rel: 'noopener' }, '☕ Buy me a coffee')));
-  }
   const usage = h('div', { class: 'muted' }, 'Calculating storage use…');
   navigator.storage?.estimate?.().then((e) => { usage.textContent = `Storage used on this device: ${formatBytes(e.usage ?? 0)}.`; }).catch(() => { usage.textContent = ''; });
   extras.append(

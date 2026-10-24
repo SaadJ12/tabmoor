@@ -17,12 +17,6 @@ mkdirSync(dist, { recursive: true });
 cpSync(src, dist, { recursive: true, filter: (p) => !p.endsWith('manifest.json') });
 writeFileSync(join(dist, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 
-// Store links: node scripts/build.mjs --coffee-url https://buymeacoffee.com/you (hidden when not given).
-const args = process.argv.slice(2);
-const coffee = args.includes('--coffee-url') ? args[args.indexOf('--coffee-url') + 1] : process.env.TABMOOR_COFFEE_URL || '';
-if (coffee && !coffee.startsWith('https://')) throw new Error('--coffee-url must start with https://');
-writeFileSync(join(dist, 'lib', 'links.js'), `// Written by scripts/build.mjs.\nexport const LINKS = ${JSON.stringify({ coffee: coffee || null })};\n`);
-
 // Fail the build if a file the manifest points at is missing.
 const required = [
   ...Object.values(manifest.icons ?? {}),
