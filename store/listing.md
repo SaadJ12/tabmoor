@@ -80,9 +80,14 @@ Everything runs locally. To test: open several tabs, click the toolbar icon, cho
 3. `3-drag-and-drop.png` Open tabs panel and drag and drop
 4. `4-backups.png` Verified backups
 5. `5-popup.png` The popup
+6. `6-workspaces.png` Workspaces (early access)
+7. `7-timeline.png` Timeline (early access)
+8. `8-sync.png` Sync through your own cloud folder (early access)
+
+The Chrome Web Store shows at most 5 screenshots: use 1, 6, 7, 8 and 2. Edge Add-ons allows up to 10.
 - `promo-small-440x280.png` small promo tile, `promo-marquee-1400x560.png` marquee
 
-Regenerate them with `npm run build && node scripts/screenshots.mjs`. They use made-up sample data only.
+Regenerate 1-5 with `npm run build && node scripts/screenshots.mjs`, and 6-8 with `node test/manual/ui-review.mjs <folder>` (copy the light versions). They use made-up sample data only.
 
 ## Pricing (early access)
 - Everything is free. The four features marked "early access" (workspaces, folder sync, timeline, tags/colours/notes) are free for everyone who installs during early access, permanently: Tabmoor records the install date on the user's device.
