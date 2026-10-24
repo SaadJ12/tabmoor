@@ -383,3 +383,44 @@ test('workspaces: switching saves the current one, opens the other, and closes o
   assert.equal(state.active, true);
   await manager.close();
 });
+
+test('sync: the service worker syncs through a stored folder handle and the manager shows it', async () => {
+  // A folder in the browser's private file system stands in for a folder picked by the user
+  // (the picker itself cannot be automated; the handle API is the same).
+  const manager = await openManager(ext, 'settings');
+  await manager.evaluate(async () => {
+    const { openStore } = await import('/lib/storage.js');
+    const store = await openStore();
+    const root = await navigator.storage.getDirectory();
+    const dir = await root.getDirectoryHandle('sync-test', { create: true });
+    // A file from "another computer".
+    const { encodeSyncFile } = await import('/lib/sync.js');
+    const { makeSession, makeTab } = await import('/lib/model.js');
+    const other = makeSession({ name: 'From the other computer', windows: [{ tabs: [makeTab({ url: 'https://other.example/', title: 'Other' })] }] });
+    const fh = await dir.getFileHandle('tabmoor-sync-other1.json', { create: true });
+    const w = await fh.createWritable();
+    await w.write(await encodeSyncFile({ deviceId: 'other1', deviceName: 'Office PC', sessions: [other], tombstones: [] }));
+    await w.close();
+    await store.setMeta('syncFolder', dir);
+    await store.setMeta('deviceName', 'Test PC');
+  });
+  const response = await manager.evaluate(() => chrome.runtime.sendMessage({ type: 'sync-now' }));
+  assert.equal(response.ok, true, JSON.stringify(response));
+  assert.equal(response.status.added, 1);
+  assert.deepEqual(response.status.devices.map((d) => d.name), ['Office PC']);
+  const files = await manager.evaluate(async () => {
+    const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('sync-test');
+    const names = [];
+    for await (const [name] of dir.entries()) names.push(name);
+    return names.sort();
+  });
+  assert.equal(files.length, 2, `this computer wrote its own file: ${files}`);
+  await manager.reload();
+  await manager.waitForSelector('text=Sync between your computers');
+  assert.match(await manager.textContent('#view'), /Office PC/);
+  assert.match(await manager.textContent('#nav-foot'), /Synced through your folder/);
+  await manager.goto(`${ext.managerUrl}#sessions`);
+  await manager.reload();
+  await manager.waitForSelector('text=From the other computer');
+  await manager.close();
+});

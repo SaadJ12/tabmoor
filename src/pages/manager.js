@@ -60,6 +60,10 @@ async function load() {
     lastBackup: await store.getMeta('lastBackup'),
     backupError: await store.getMeta('backupError'),
     lastError: await store.getMeta('lastError'),
+    syncFolder: await store.getMeta('syncFolder'),
+    syncStatus: await store.getMeta('syncStatus'),
+    deviceName: (await store.getMeta('deviceName')) ?? '',
+    hasPassphrase: Boolean(await store.getMeta('syncPassphrase')),
   };
   state.saved = new Set(all.filter((s) => s.deletedAt == null && s.source !== 'auto').flatMap((s) => s.windows.flatMap((w) => w.tabs.map((t) => t.url))));
   applyTheme(state.settings.theme);
@@ -669,6 +673,73 @@ const SETTINGS_SCHEMA = [
   { key: 'theme', type: 'select', label: 'Theme', options: [['system', 'Match the system'], ['light', 'Light'], ['dark', 'Dark']] },
 ];
 
+async function syncNow({ quiet = false } = {}) {
+  const response = await chrome.runtime.sendMessage({ type: 'sync-now' }).catch((err) => ({ ok: false, error: err.message }));
+  await refresh();
+  if (quiet) return;
+  if (!response?.ok) toast(`Sync failed: ${response?.error ?? 'no response'}`, { timeout: 9000 });
+  else if (response.status?.needsPermission) toast('Sync is paused: click “Resume sync” to let Tabmoor use the folder again.', { timeout: 9000 });
+  else if (response.status?.problems?.length) toast(`Synced, but ${plural(response.status.problems.length, 'file')} could not be read. See Settings.`, { timeout: 9000 });
+  else toast('Synced.');
+}
+
+function syncPanel() {
+  const { syncFolder, syncStatus, deviceName, hasPassphrase } = state.meta;
+  const panel = h('div', { class: 'panel' }, h('h3', {}, 'Sync between your computers', earlyBadge()));
+  panel.append(h('p', { class: 'muted' }, 'Choose a folder that your cloud drive keeps in sync (OneDrive, Dropbox, Google Drive or any shared folder), and choose the same folder in Tabmoor on your other computers. Each computer writes its own file there. There is no Tabmoor server and no account. Auto-saves stay on each computer.'));
+
+  const choose = h('button', { class: syncFolder ? '' : 'primary', onclick: async () => {
+    if (typeof window.showDirectoryPicker !== 'function') { toast('This browser cannot pick folders.'); return; }
+    let dir;
+    try {
+      dir = await window.showDirectoryPicker({ id: 'tabmoor-sync', mode: 'readwrite' });
+    } catch {
+      return; // cancelled
+    }
+    await store.setMeta('syncFolder', dir);
+    await store.setMeta('syncStatus', null);
+    await syncNow();
+  } }, syncFolder ? 'Change folder…' : 'Choose a folder…');
+
+  if (!syncFolder) {
+    panel.append(h('div', { class: 'setting' }, h('div', {}, h('div', {}, 'Not set up'), h('div', { class: 'desc' }, 'Your sessions and workspaces stay on this computer until you choose a folder.')), choose));
+    return panel;
+  }
+  let line;
+  if (syncStatus?.needsPermission) line = h('div', { class: 'desc bad-text' }, 'Paused: the browser needs your permission again to use the folder (this can happen after a restart).');
+  else if (syncStatus?.at) {
+    const others = syncStatus.devices?.length ? ` with ${syncStatus.devices.map((d) => d.name).join(', ')}` : ' (no other computers yet)';
+    line = h('div', { class: 'desc' }, `Last synced ${relativeTime(syncStatus.at)}${others}.`);
+  } else line = h('div', { class: 'desc' }, 'Not synced yet.');
+  const resume = h('button', { class: 'primary', onclick: async () => {
+    const granted = await syncFolder.requestPermission({ mode: 'readwrite' }).catch(() => 'denied');
+    if (granted === 'granted') await syncNow();
+    else toast('Permission was not given, so sync stays paused.');
+  } }, 'Resume sync');
+  panel.append(h('div', { class: 'setting' }, h('div', {}, h('div', {}, `Folder: ${syncFolder.name}`), line), h('div', { class: 'row-buttons' }, syncStatus?.needsPermission ? resume : h('button', { onclick: () => syncNow() }, 'Sync now'), choose)));
+
+  if (syncStatus?.problems?.length) {
+    panel.append(h('div', { class: 'panel bad' }, h('h3', {}, 'Some files could not be read'), ...syncStatus.problems.map((p) => h('div', { class: 'muted' }, `${p.file || 'Sync'}: ${p.problem}`)), h('div', { class: 'muted' }, 'Nothing was lost: unreadable files are skipped until they can be read.')));
+  }
+
+  const name = h('input', { type: 'text', value: deviceName, placeholder: 'For example: Home laptop', maxlength: 40, 'aria-label': 'Name of this computer' });
+  name.addEventListener('change', () => act(async () => { await store.setMeta('deviceName', name.value.trim()); toast('Saved. Other computers see the new name after the next sync.'); }));
+  panel.append(h('div', { class: 'setting' }, h('label', {}, h('div', {}, 'Name of this computer'), h('div', { class: 'desc' }, 'Shown on your other computers.')), name));
+
+  const pass = h('input', { type: 'password', placeholder: hasPassphrase ? 'Set (hidden)' : 'Optional', autocomplete: 'new-password', 'aria-label': 'Sync passphrase' });
+  const savePass = h('button', { onclick: () => act(async () => {
+    const value = pass.value;
+    await store.setMeta('syncPassphrase', value);
+    pass.value = '';
+    toast(value ? 'Passphrase saved. Use the same one on every computer.' : 'Encryption is off: the sync files are no longer protected with a passphrase.');
+    await syncNow({ quiet: true });
+  }) }, 'Save passphrase');
+  panel.append(h('div', { class: 'setting' }, h('label', {}, h('div', {}, 'Passphrase (optional)'), h('div', { class: 'desc' }, 'Encrypts the files in the cloud folder, so the cloud service cannot read your tabs. Use the same passphrase on every computer. It is stored only on this computer; if you forget it, set a new one on all of them. Leave it empty and save to switch encryption off.')), h('div', { class: 'row-buttons' }, pass, savePass)));
+
+  panel.append(h('div', { class: 'setting' }, h('div', {}, h('div', {}, 'Stop syncing'), h('div', { class: 'desc' }, 'Your sessions stay on this computer, and the files in the folder are left alone.')), confirmButton('Stop syncing', 'Click again to stop', () => act(async () => { await store.setMeta('syncFolder', null); await store.setMeta('syncStatus', null); toast('Sync stopped on this computer.'); }), 'danger')));
+  return panel;
+}
+
 function settingsView() {
   const panel = h('div', { class: 'panel' });
   for (const def of SETTINGS_SCHEMA) {
@@ -699,7 +770,7 @@ function settingsView() {
     h('div', { class: 'setting' }, h('div', {}, h('div', {}, 'Keyboard shortcuts'), h('div', { class: 'desc' }, 'Save window: Alt+Shift+S. Open manager: Alt+Shift+M. You can change them in the browser.')), h('button', { onclick: () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }) }, 'Change shortcuts')),
     h('div', { class: 'setting' }, h('div', {}, h('div', {}, 'Privacy'), h('div', { class: 'desc' }, 'Sessions and backups never leave this device. There is no account and no tracking. Incognito windows are never read.'))),
   );
-  return [h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), panel, extras];
+  return [h('div', { class: 'view-head' }, h('h2', {}, 'Settings')), syncPanel(), panel, extras];
 }
 
 // ---- open tabs panel -----------------------------------------------------------
@@ -737,7 +808,13 @@ function render() {
   $('count-backups').textContent = state.snapshots.length || '';
   const listing = state.view === 'sessions' || state.view === 'autosaves';
   $('search').closest('header').querySelectorAll('#search, #sort').forEach((el) => { el.hidden = !listing; });
-  $('nav-foot').textContent = state.meta.backupError ? 'The last backup failed. Open Backups.' : 'Everything stays on this device.';
+  $('nav-foot').textContent = state.meta.backupError
+    ? 'The last backup failed. Open Backups.'
+    : state.meta.syncStatus?.needsPermission
+      ? 'Sync is paused. Open Settings to resume.'
+      : state.meta.syncFolder
+        ? `Synced through your folder${state.meta.syncStatus?.at ? `, ${relativeTime(state.meta.syncStatus.at)}` : ''}.`
+        : 'Everything stays on this device.';
 
   let content;
   if (state.view === 'sessions') {
@@ -854,6 +931,8 @@ async function init() {
   await load();
   await loadOpenTabs();
   setView(location.hash.slice(1) || 'sessions');
+  // Opening the manager is a good moment to sync, when a folder is set up and still allowed.
+  if (state.meta.syncFolder && (await state.meta.syncFolder.queryPermission?.({ mode: 'readwrite' })) === 'granted') syncNow({ quiet: true });
 }
 
 init().catch((err) => {

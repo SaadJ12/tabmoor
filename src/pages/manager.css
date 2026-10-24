@@ -531,3 +531,12 @@ details.menu[open] > summary {
   font-size: 12px; font-weight: 600; color: var(--ok);
   border: 1px solid currentColor; border-radius: 999px; padding: 1px 9px; margin-right: 4px;
 }
+
+/* ---- sync ---- */
+.row-buttons { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.setting input[type='text'], .setting input[type='password'] {
+  font: inherit; padding: 6px 9px; border-radius: 8px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--fg); min-width: 200px;
+}
+.bad-text { color: var(--danger); }
+.panel h3 .early { font-size: 11px; }

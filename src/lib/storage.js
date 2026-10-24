@@ -161,37 +161,55 @@ export async function openStore({ indexedDB: idb = globalThis.indexedDB, name = 
       });
     },
 
-    purgeSession(id) {
-      return run(['sessions'], 'readwrite', ({ sessions }) => promisify(sessions.delete(id)));
+    // Deleting for good leaves a tombstone (id and time) so folder sync does not bring the session
+    // back from another computer. Auto-saves are not synced, so they leave none.
+    async purgeSession(id, now = Date.now()) {
+      const doomed = await run(['sessions'], 'readwrite', async ({ sessions }) => {
+        const s = await promisify(sessions.get(id));
+        await promisify(sessions.delete(id));
+        return s;
+      });
+      if (doomed && doomed.source !== 'auto') await store.addTombstones([id], now);
+    },
+
+    async addTombstones(ids, now = Date.now()) {
+      if (!ids.length) return;
+      const keepFrom = now - 120 * 24 * 3600 * 1000;
+      const current = ((await store.getMeta('tombstones', [])) ?? []).filter((t) => t.at >= keepFrom && !ids.includes(t.id));
+      await store.setMeta('tombstones', [...current, ...ids.map((id) => ({ id, at: now }))]);
     },
 
     // Permanently removes sessions that have been in the trash longer than maxAgeMs.
-    purgeTrashOlderThan(maxAgeMs, now = Date.now()) {
-      return run(['sessions'], 'readwrite', async ({ sessions }) => {
+    async purgeTrashOlderThan(maxAgeMs, now = Date.now()) {
+      const ids = await run(['sessions'], 'readwrite', async ({ sessions }) => {
         const all = await promisify(sessions.getAll());
-        let purged = 0;
+        const gone = [];
         for (const s of all) {
           if (s.deletedAt != null && now - s.deletedAt > maxAgeMs) {
             await promisify(sessions.delete(s.id));
-            purged += 1;
+            if (s.source !== 'auto') gone.push(s.id);
           }
         }
-        return purged;
+        return gone;
       });
+      await store.addTombstones(ids, now);
+      return ids.length;
     },
 
-    emptyTrash() {
-      return run(['sessions'], 'readwrite', async ({ sessions }) => {
+    async emptyTrash(now = Date.now()) {
+      const ids = await run(['sessions'], 'readwrite', async ({ sessions }) => {
         const all = await promisify(sessions.getAll());
-        let purged = 0;
+        const gone = [];
         for (const s of all) {
           if (s.deletedAt != null) {
             await promisify(sessions.delete(s.id));
-            purged += 1;
+            if (s.source !== 'auto') gone.push(s.id);
           }
         }
-        return purged;
+        return gone;
       });
+      await store.addTombstones(ids, now);
+      return ids.length;
     },
 
     // Auto-saves are disposable: keep only the newest `keep` and delete the rest outright.

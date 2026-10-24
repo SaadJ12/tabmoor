@@ -7,8 +7,9 @@ import { restoreSession } from '../lib/restore.js';
 import { addPending, dropPendingTab, clearPending, recoverPending } from '../lib/pending.js';
 import { notifyChanged } from '../lib/channel.js';
 import { switchWorkspace } from '../lib/workspaces.js';
+import { syncWithFolder } from '../lib/sync.js';
 
-const ALARMS = { autosave: 'autosave', backup: 'backup', purge: 'purge' };
+const ALARMS = { autosave: 'autosave', backup: 'backup', purge: 'purge', sync: 'sync' };
 
 let storePromise;
 function getStore() {
@@ -26,6 +27,7 @@ async function scheduleAlarms() {
   // The backup alarm only checks whether a backup is due; the interval is a setting.
   chrome.alarms.create(ALARMS.backup, { delayInMinutes: 2, periodInMinutes: 30 });
   chrome.alarms.create(ALARMS.purge, { delayInMinutes: 5, periodInMinutes: 24 * 60 });
+  chrome.alarms.create(ALARMS.sync, { delayInMinutes: 1, periodInMinutes: 5 });
 }
 
 async function recordError(where, err) {
@@ -87,6 +89,8 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
       if (r.saved) notifyChanged();
     } else if (alarm.name === ALARMS.backup) {
       await runScheduledBackup(store, { intervalHours: settings.snapshotHours });
+    } else if (alarm.name === ALARMS.sync) {
+      await runSync();
     } else if (alarm.name === ALARMS.purge) {
       await store.purgeTrashOlderThan(settings.trashDays * 24 * 3600 * 1000);
     }
@@ -94,6 +98,33 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     await recordError(alarm.name, err);
   }
 });
+
+// Folder sync. The folder is chosen in the manager page (the service worker cannot show a picker).
+// If Windows or the browser no longer lets Tabmoor use the folder (for example after a restart),
+// sync pauses until the user clicks "Resume" in the manager.
+let syncing = null;
+async function runSync() {
+  syncing ??= (async () => {
+    const store = await getStore();
+    const folder = await store.getMeta('syncFolder');
+    if (!folder) return { ok: false, notSetUp: true };
+    const permission = await folder.queryPermission({ mode: 'readwrite' });
+    if (permission !== 'granted') {
+      const status = { ...((await store.getMeta('syncStatus')) ?? {}), needsPermission: true };
+      await store.setMeta('syncStatus', status);
+      return status;
+    }
+    const status = await syncWithFolder(store, folder, {
+      passphrase: (await store.getMeta('syncPassphrase')) ?? '',
+      deviceName: (await store.getMeta('deviceName')) ?? '',
+    });
+    if (status.added || status.updated || status.trashed) notifyChanged();
+    return status;
+  })().finally(() => {
+    syncing = null;
+  });
+  return syncing;
+}
 
 async function flashBadge(text, color) {
   await chrome.action.setBadgeBackgroundColor({ color });
@@ -174,6 +205,19 @@ async function handleSwitch(message) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === 'sync-now') {
+    runSync().then(
+      (status) => sendResponse({ ok: true, status }),
+      async (err) => {
+        await recordError('sync', err);
+        const store = await getStore();
+        const status = { at: Date.now(), ok: false, problems: [{ file: '', problem: String(err?.message ?? err) }] };
+        await store.setMeta('syncStatus', status);
+        sendResponse({ ok: false, error: String(err?.message ?? err) });
+      },
+    );
+    return true;
+  }
   if (message?.type === 'switch-workspace') {
     handleSwitch(message).then(
       (result) => sendResponse({ ok: true, result }),

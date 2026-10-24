@@ -47,6 +47,30 @@ try {
     await page.reload();
     await page.waitForSelector('.day-head');
     await page.screenshot({ path: join(out, `tabmoor-timeline-${scheme}.png`), fullPage: true });
+    if (scheme === 'light') {
+      await page.evaluate(async () => {
+        const { openStore } = await import('/lib/storage.js');
+        const store = await openStore();
+        const all = await store.listAllSessions();
+        const trip = all.find((x) => x.name === 'Trip to Lisbon');
+        const q4 = all.find((x) => x.name === 'Q4 report research');
+        trip.workspace = true; q4.workspace = true;
+        await store.putSessions([trip, q4]);
+        await store.setMeta('activeWorkspace', { id: q4.id, windowIds: [] });
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('review', { create: true });
+        await store.setMeta('syncFolder', dir);
+        await store.setMeta('deviceName', 'Home laptop');
+        await store.setMeta('syncStatus', { at: Date.now() - 120000, ok: true, problems: [], devices: [{ name: 'Office PC', writtenAt: Date.now() }] });
+      });
+    }
+    await page.goto(`chrome-extension://${ext.extensionId}/pages/manager.html#workspaces`);
+    await page.reload();
+    await page.waitForSelector('.view-head');
+    await page.screenshot({ path: join(out, `tabmoor-workspaces-${scheme}.png`) });
+    await page.goto(`chrome-extension://${ext.extensionId}/pages/manager.html#settings`);
+    await page.reload();
+    await page.waitForSelector('text=Sync between your computers');
+    await page.screenshot({ path: join(out, `tabmoor-settings-${scheme}.png`) });
   }
   console.log('written to', out);
 } finally {
