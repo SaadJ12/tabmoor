@@ -37,6 +37,8 @@ Automated tests already cover the logic and the main flows (`npm test`, `npm run
 | 21 | On a second computer (or a second browser profile), install Tabmoor, choose the **same** cloud folder | Sessions from the first computer appear within a few minutes; a session saved on the second shows up on the first |
 | 22 | Set a passphrase on one computer only | The other one reports that the passphrase does not match; nothing is lost. Set the same passphrase there and it syncs again |
 | 23 | Delete a session, empty the trash, sync both computers | On the other computer it moves to the trash (not deleted outright) and does not come back on the first |
+| 24 | In File Explorer, right-click the other computer's `tabmoor-sync-….json` in the OneDrive folder, choose "Free up space", then "Sync now" | Sync finishes; Settings lists that one file as "could not be opened yet"; nothing is lost |
+| 25 | Restart the browser, then press Switch on another workspace | The message says your other windows were left open and not saved into the old workspace (Tabmoor cannot tell which windows belonged to it after a restart) |
 
 ## What to send me
 For anything odd: the steps, the browser and version, what you expected, and what happened. A screenshot helps. If the manager shows a red notice or the Backups page shows a "Last background error", copy that text.

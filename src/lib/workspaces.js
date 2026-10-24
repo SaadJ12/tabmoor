@@ -58,9 +58,11 @@ export async function switchWorkspace(store, api, targetId, { lazy = true, now =
   // 1. Save the active workspace's windows that are still open, and check the save.
   let saved = null;
   let toClose = [];
+  let leftOpen = false; // the active workspace's windows could not be found (for example after a browser restart)
   if (active && active.id !== targetId && (await store.getSession(active.id))?.deletedAt == null) {
     const open = new Set(await liveNormalWindowIds(api));
     const windowIds = (active.windowIds ?? []).filter((id) => open.has(id));
+    leftOpen = windowIds.length === 0;
     if (windowIds.length) {
       const captured = await captureSome(api, windowIds);
       if (captured.windows.length) {
@@ -84,5 +86,6 @@ export async function switchWorkspace(store, api, targetId, { lazy = true, now =
   // 3. Only now close the old workspace's tabs.
   if (toClose.length) await api.tabs.remove(toClose);
 
-  return { opened, saved, closed: toClose.length, previousId: saved?.id ?? null };
+  const activeName = active && active.id !== targetId ? (await store.getSession(active.id))?.name ?? null : null;
+  return { opened, saved, closed: toClose.length, previousId: saved?.id ?? null, leftOpen: leftOpen ? activeName : null };
 }

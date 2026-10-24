@@ -11,7 +11,7 @@ A local-first tab and session manager for Chrome and Edge. It is built around th
 - Full list of the gaps this product targets, with evidence and status: `GAPS.md`.
 
 ## Status
-Version 0.1.0, feature complete for a first release, not yet published. Free, with no licensing code. See "Roadmap" for how a paid tier could be added.
+Version 0.1.0, feature complete for a first release, not yet published. Free, with no licensing code. Workspaces, folder sync, the 30-day timeline and tags/colours/notes are "early access": free for good for everyone who installs during the first 90 days (the install date is recorded on the device). See "Roadmap" for the planned Pro step.
 
 ## What it does
 - **Sessions.** Save the current window or all windows (tabs, order, pinned state, tab groups). Optional "save and close tabs" (pinned tabs stay open).
@@ -57,14 +57,17 @@ Playwright makes every tab look visible, so lazy placeholders load immediately i
 ## Known limits
 - **Extension updates close unloaded placeholder tabs, and the extension reopens them.** Placeholders are extension pages, which a browser closes when the extension reloads or updates. The service worker remembers which restored tabs are still unloaded; after an update it reopens the ones that vanished (in their window, or a new one), skips any whose address is already open, and forgets the list on browser startup so the browser's own session restore never creates duplicates. Verified with a forced reload in real Edge (12 of 12 tabs back). Not verified: a genuine store auto-update, and branded Chrome.
 - Memory savings from lazy restore follow from unloaded pages and were verified functionally, but have not been benchmarked against real heavy sites.
-- No cross-device sync (the browser's sync storage is far too small for sessions; sync needs a backend or the user's own cloud, see Roadmap).
+- Sync works through a folder the user chooses (each computer writes its own file; newest change wins per session; tombstones for sessions deleted for good; optional AES-GCM passphrase). It is not tested yet with a real cloud folder, after a browser restart, or between two real computers. After a restart the browser may ask for folder permission again ("Resume sync").
 - Edge and Chrome behaviour was tested on Edge 156 automatically; Chrome should behave the same but has not been run here. Use `store/TESTING.md`.
 - Session Buddy and Toby imports are not supported: their export formats could not be verified. Their bookmarks or text exports work.
 
 ## Roadmap (not built)
-Deliberately left for after launch, to be driven by real reviews: Session Buddy and Toby importers (their export formats could not be verified, and a guess would produce broken imports), cross-device sync, a Firefox version, automatic tab grouping, a tab suspender, duplicate warnings while saving, Vivaldi stacked-tab support. Saving to the browser's bookmarks is already covered without a new permission: export a session as a bookmarks file and import it through the browser's bookmark manager.
+Deliberately left for after launch, to be driven by real reviews: Session Buddy and Toby importers (their export formats could not be verified, and a guess would produce broken imports), a Firefox version, automatic tab grouping, a tab suspender, duplicate warnings while saving, Vivaldi stacked-tab support. Saving to the browser's bookmarks is already covered without a new permission: export a session as a bookmarks file and import it through the browser's bookmark manager.
 
-Ideas for a paid "Pro" tier, to be decided after seeing real usage: encrypted sync through the user's own storage, scheduled backup files written to disk, unlimited auto-save history, rules to group tabs automatically. Chrome has no built-in payments, so a paid tier needs an outside processor and a licence check, which is deliberately left out of 0.1.0.
+Planned Pro step (not built): after early access ends (90 days after the store launch), workspaces, sync, the timeline and tags become a one-time Pro upgrade (about $7.99) for new installs only. Notes for building it:
+- Early users are recognised by the install date stored on each computer. A person who adds a second computer after day 90 would lose the features there, so the gate should use the earliest install date among that user's synced computers (share it in the sync file).
+- Chrome has no built-in payments: reuse Saykey's offline key system (keys sold on itch.io).
+- Not measured: manager speed with a full timeline (about 90 auto-saves of 100 tabs each).
 
 ## Licence
 Proprietary for now. See `LICENSE`.

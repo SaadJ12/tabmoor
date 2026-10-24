@@ -201,7 +201,7 @@ async function handleSwitch(message) {
   const result = await switchWorkspace(store, chrome, message.workspaceId, { lazy: settings.lazyRestore });
   await addPending(store, result.opened.placeholders);
   notifyChanged();
-  return { saved: result.saved, closed: result.closed, tabs: result.opened.tabs, failures: result.opened.failures.length, previousId: result.previousId };
+  return { saved: result.saved, closed: result.closed, tabs: result.opened.tabs, failures: result.opened.failures.length, previousId: result.previousId, leftOpen: result.leftOpen };
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {

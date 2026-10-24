@@ -155,7 +155,9 @@ export async function pruneSnapshots(store, now = Date.now(), options) {
 export async function restoreSnapshot(store, id, { now = Date.now() } = {}) {
   const payload = await readSnapshotPayload(store, id);
   await createSnapshot(store, { reason: 'before-restore', now });
-  const sessions = payload.sessions.map((s) => normalizeSession(s, { now, allowEmpty: true })).filter(Boolean);
+  // A restore counts as the newest change, so folder sync carries it to the other computers instead
+  // of letting an older edit (or a deletion) from elsewhere undo it.
+  const sessions = payload.sessions.map((s) => normalizeSession(s, { now, allowEmpty: true })).filter(Boolean).map((s) => ({ ...s, updatedAt: now }));
   await store.putSessions(sessions);
   return { restored: sessions.length, skipped: payload.sessions.length - sessions.length };
 }

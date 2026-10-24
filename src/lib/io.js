@@ -77,7 +77,8 @@ function parseJson(text, now) {
   const data = JSON.parse(text);
   const list = Array.isArray(data) ? data : Array.isArray(data?.sessions) ? data.sessions : null;
   if (!list) return null;
-  const sessions = list.map((s) => normalizeSession(s, { now, source: 'import', allowEmpty: false })).filter(Boolean);
+  // Imported sessions count as new changes (they may reuse ids from an earlier export).
+  const sessions = list.map((s) => normalizeSession(s, { now, source: 'import', allowEmpty: false })).filter(Boolean).map((s) => ({ ...s, updatedAt: now }));
   const dropped = list.length - sessions.length;
   return { format: 'json', sessions, warnings: dropped ? [`${dropped} session(s) had no usable tabs and were skipped`] : [] };
 }

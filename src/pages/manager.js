@@ -186,9 +186,13 @@ async function switchTo(workspace) {
     if (!response?.ok) throw new Error(response?.error ?? 'No response from the background worker');
     const r = response.result;
     dismiss();
-    const saved = r.saved ? `Saved “${r.saved.name}” (${plural(r.saved.tabCount, 'tab')}) and closed ${plural(r.closed, 'tab')}. ` : '';
+    const saved = r.saved
+      ? `Saved “${r.saved.name}” (${plural(r.saved.tabCount, 'tab')}) and closed ${plural(r.closed, 'tab')}. `
+      : r.leftOpen
+        ? `Your other windows were left open and not saved into “${r.leftOpen}”: after a browser restart Tabmoor cannot tell which windows belonged to it. `
+        : '';
     const opts = r.previousId ? { actionLabel: 'Switch back', onAction: () => switchTo({ id: r.previousId, name: r.saved.name }), timeout: 10000 } : { timeout: 8000 };
-    toast(`${saved}Opened “${workspace.name}”.${r.failures ? ` ${plural(r.failures, 'tab')} could not be opened.` : ''}`, opts);
+    toast(`${saved}Opened “${workspace.name}”.${r.failures ? ` ${plural(r.failures, 'tab')} could not be opened.` : ''}`, r.leftOpen ? { timeout: 14000 } : opts);
   } catch (err) {
     dismiss();
     toast(`Switch failed: ${err.message}`, { timeout: 10000 });

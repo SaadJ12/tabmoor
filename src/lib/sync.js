@@ -176,7 +176,15 @@ export async function syncWithFolder(store, dir, { passphrase = '', deviceName =
   const problems = [];
   for await (const [name, handle] of dir.entries()) {
     if (handle.kind !== 'file' || !name.startsWith(FILE_PREFIX) || !name.endsWith('.json') || name === mine) continue;
-    const decoded = await decodeSyncFile(await readText(handle), { passphrase });
+    let text;
+    try {
+      text = await readText(handle);
+    } catch (err) {
+      // For example a cloud placeholder that is not downloaded yet, or a file locked while it uploads.
+      problems.push({ file: name, problem: `Could not be opened yet (${err?.name ?? 'error'}). It will be tried again at the next sync` });
+      continue;
+    }
+    const decoded = await decodeSyncFile(text, { passphrase });
     if (decoded.ok) remotes.push(decoded.file);
     else problems.push({ file: name, problem: decoded.problem });
   }

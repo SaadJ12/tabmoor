@@ -148,3 +148,61 @@ test('deleting for good on one computer reaches the other as a trashed session',
   await syncWithFolder(pc1, folder, { now: NOW + 6000 });
   assert.equal((await pc1.listAllSessions()).length, 0);
 });
+
+test('restoring a backup survives the next sync on both computers', async () => {
+  const { createSnapshot, restoreSnapshot } = await import('../../src/lib/backup.js');
+  const folder = fakeFolder();
+  const a = await freshStore();
+  const b = await freshStore();
+  const s = session('Plan', ['https://plan.com'], { now: NOW - DAY });
+  await a.putSession(s);
+  await syncWithFolder(a, folder, { now: NOW });
+  await syncWithFolder(b, folder, { now: NOW + 1000 });
+  const before = await createSnapshot(a, { reason: 'manual', now: NOW + 1500 });
+
+  // B renames it; A picks the change up, then restores the backup from before the rename.
+  await b.updateSession(s.id, (x) => { x.name = 'Renamed on B'; }, NOW + 2000);
+  await syncWithFolder(b, folder, { now: NOW + 3000 });
+  await syncWithFolder(a, folder, { now: NOW + 4000 });
+  assert.equal((await a.getSession(s.id)).name, 'Renamed on B');
+  await restoreSnapshot(a, before.snapshot.id, { now: NOW + 5000 });
+  await syncWithFolder(a, folder, { now: NOW + 6000 });
+  await syncWithFolder(b, folder, { now: NOW + 7000 });
+  assert.equal((await a.getSession(s.id)).name, 'Plan');
+  assert.equal((await b.getSession(s.id)).name, 'Plan', 'the restore reached the other computer');
+});
+
+test('a session deleted for good and then restored from a backup stays live', async () => {
+  const { createSnapshot, restoreSnapshot } = await import('../../src/lib/backup.js');
+  const folder = fakeFolder();
+  const a = await freshStore();
+  const s = session('Keep me', ['https://k.com'], { now: NOW - DAY });
+  await a.putSession(s);
+  const snap = await createSnapshot(a, { reason: 'manual', now: NOW });
+  await a.softDeleteSession(s.id, NOW + 1000);
+  await a.emptyTrash(NOW + 2000);
+  await syncWithFolder(a, folder, { now: NOW + 3000 });
+  await restoreSnapshot(a, snap.snapshot.id, { now: NOW + 4000 });
+  await syncWithFolder(a, folder, { now: NOW + 5000 });
+  assert.equal((await a.listSessions()).length, 1);
+});
+
+test('a file that cannot be opened (cloud placeholder, upload lock) is skipped and the sync still finishes', async () => {
+  const folder = fakeFolder();
+  const other = await freshStore();
+  await other.putSession(session('Readable', ['https://r.com']));
+  await syncWithFolder(other, folder, { deviceName: 'Other', now: NOW });
+  const stuck = {
+    async *entries() {
+      yield* folder.entries();
+      yield [`${FILE_PREFIX}placeholder.json`, { kind: 'file', async getFile() { const e = new Error('cloud file not available'); e.name = 'NotReadableError'; throw e; } }];
+    },
+    getFileHandle: (n, o) => folder.getFileHandle(n, o),
+  };
+  const me = await freshStore();
+  const status = await syncWithFolder(me, stuck, { now: NOW + 1000 });
+  assert.equal(status.ok, false);
+  assert.match(status.problems[0].problem, /Could not be opened yet/);
+  assert.equal(status.added, 1, 'the readable file was still applied');
+  assert.ok(folder.files.has(fileNameFor(await getDeviceId(me))), 'this computer still wrote its own file');
+});
