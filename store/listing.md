@@ -35,10 +35,16 @@ Tabmoor turns a messy window into a saved session. Restore it whenever you like,
 - Drag tabs between sessions, reorder them, or drag in tabs from your open window. Tabs you have already saved are marked.
 - Remove duplicate tabs from a session in two clicks, or refresh a session with the tabs of the current window (undo included).
 
+**New, free during early access** (everyone who installs during early access keeps these free for good)
+- Workspaces: keep "Work" and "Personal" as separate sets of windows and switch between them in one click. Switching saves where you were first, then closes the old tabs; pinned tabs stay.
+- Sync between your computers through your own cloud folder (OneDrive, Dropbox, Google Drive). No Tabmoor account or server. Optional passphrase encryption, so the cloud service cannot read your tabs.
+- Timeline: what you had open, going back 30 days, grouped by day.
+- Tags, colours and notes on sessions, with filtering by tag.
+
 **Yours to keep**
 - Import from a plain list of links (including OneTab-style text exports) or a bookmarks file.
 - Export any session, or everything, as JSON, text, Markdown or a bookmarks file. The bookmarks file can be imported into your browser's bookmarks.
-- No account, no servers, no tracking. Sessions and backups stay on your device. Incognito windows are never read.
+- No account, no servers, no tracking. Sessions and backups stay on your device (sync, if you switch it on, writes only to the folder you choose). Incognito windows are never read.
 
 **Shortcuts**
 - Alt+Shift+S: save the current window. Alt+Shift+M: open the manager. Change them any time in your browser's shortcut settings.
@@ -77,3 +83,12 @@ Everything runs locally. To test: open several tabs, click the toolbar icon, cho
 - `promo-small-440x280.png` small promo tile, `promo-marquee-1400x560.png` marquee
 
 Regenerate them with `npm run build && node scripts/screenshots.mjs`. They use made-up sample data only.
+
+## Pricing (early access)
+- Everything is free. The four features marked "early access" (workspaces, folder sync, timeline, tags/colours/notes) are free for everyone who installs during early access, permanently: Tabmoor records the install date on the user's device.
+- Planned for later (not built): after early access ends, those four become a Pro upgrade for new users only, about $7.99 one-time. Set the early-access end date (90 days after the store launch) before building that version.
+- A reinstall resets the locally stored install date; early users who reinstall could lose the grandfathering. Mention "reinstalling resets early-access status" only if you add a key-based way to restore it.
+- Optional "Buy me a coffee" link in Settings: build with `node scripts/build.mjs --coffee-url https://buymeacoffee.com/YOU`.
+
+## Note on sync (fill in after your test step 20)
+If sync keeps running after a browser restart, say "syncs automatically every few minutes". If it pauses, say "after the browser restarts, click Resume sync once". Both behaviours are built in.

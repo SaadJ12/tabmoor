@@ -15,7 +15,9 @@ A design gap counts as filled when the feature exists and is tested. It only cou
 | Replace a collection with the current tabs in one step | Toby review 2026-10-20 | Filled | Unit test "replaceWithCaptured ..."; browser test "Replace with this window ..." |
 | Save sessions as Chrome bookmarks | OneTab review (request; developer said no) | Partly filled | Bookmarks-file export that the browser can import; no direct bookmark saving (would need a new permission) |
 | Double-click to open a collection; option to close the manager after restore | Session Buddy review 2026-09-05 | Open (minor) | One-click Restore covers most of it. Not built |
-| Cross-device sync | Workona review 2026-09-10 | Open, on purpose | Needs a server or the user's cloud; listed in the roadmap |
+| Cross-device sync | Workona review 2026-09-10 | Partly filled | Folder sync through the user's own cloud folder (2026-10-25): 8 unit tests (merge, tombstones, passphrase, damaged files) and an Edge test of the service worker syncing through a folder handle. Not tested: the real folder picker, behaviour after a browser restart, two real computers |
+| Workspaces (Workona's paid core idea) | Workona listing and pricing | Filled (early access) | Unit tests and an Edge test that switching saves, opens, then closes only saved unpinned tabs |
+| "What did I have open last week?" | Our own idea from the auto-save design | Filled (early access) | Timeline of thinned auto-saves; unit tests of the thinning rules |
 | Monthly fees and free-tier limits | Competitor blogs and a second-hand Reddit quote only | Not confirmed as a gap | None of the fetched reviews mention price; Tabmoor is free |
 | Behaviour in branded Chrome | none | Open | Never run; the owner's test step (`store/TESTING.md`) |
 
